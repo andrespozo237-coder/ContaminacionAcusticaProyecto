@@ -1,4 +1,4 @@
--- Sprint 3 (ACT-11): columnas numéricas de atención visual (MediaPipe + ML) y picos FFT
+-- Sprint 3 (ACT-11 y ACT-15): columnas numéricas de atención visual (MediaPipe + ML), picos FFT y consultas de verificación del Hito 3
 
 alter table public.escenarios
   add column if not exists porcentaje_atencion numeric(5,2)
@@ -60,3 +60,26 @@ where s.completada;
 
 revoke all on public.resultados from anon, authenticated;
 grant select on public.resultados to authenticated;
+
+-- Consultas de verificación para el Hito 3 (ACT-15) en el SQL Editor de Supabase:
+--
+-- 1) Comprobar la sesión, los dos escenarios, los tiempos de lectura y las métricas de atención IA y picos FFT:
+--    select p.nombre, s.etapa, s.completada, e.posicion, e.tipo as escenario, e.texto_id,
+--           e.tiempo_lectura_ms, e.porcentaje_atencion, e.total_distracciones,
+--           e.picos_ruido, e.distracciones_en_pico, e.camara_activa
+--    from public.sesiones s
+--    join public.perfiles p on p.id = s.usuario_id
+--    join public.escenarios e on e.sesion_id = s.id
+--    order by s.creada_en desc, e.posicion asc;
+--
+-- 2) Comprobar las 20 respuestas calificadas en el servidor y sus tiempos individuales en milisegundos:
+--    select p.nombre, e.posicion, e.tipo as escenario, r.orden as pregunta,
+--           r.opcion_elegida, r.es_correcta, r.tiempo_ms
+--    from public.respuestas r
+--    join public.escenarios e on e.id = r.escenario_id
+--    join public.sesiones s on s.id = e.sesion_id
+--    join public.perfiles p on p.id = s.usuario_id
+--    order by s.creada_en desc, e.posicion asc, r.orden asc;
+--
+-- 3) Consultar la vista consolidada de resultados con métricas de rendimiento y atención:
+--    select * from public.resultados order by creada_en desc;
