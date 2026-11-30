@@ -1,0 +1,100 @@
+{
+  "dataset": {
+    "nombre": "Students Attention Detection Dataset (Mendeley Data V3)",
+    "doi": "10.17632/smzggbnkd2.3",
+    "total_registros": 6244,
+    "train_registros": 4995,
+    "test_registros": 1249
+  },
+  "modelo_seleccionado": "RandomForestClassifier",
+  "features": [
+    "face_present",
+    "no_of_face",
+    "gaze_on_screen",
+    "pose_forward",
+    "pose_side",
+    "pose_down",
+    "gaze_center",
+    "eye_span_ratio",
+    "nose_offset_x",
+    "nose_offset_y",
+    "eye_tilt",
+    "mouth_offset_x",
+    "pupil_offset_x",
+    "pupil_offset_y"
+  ],
+  "importancia_features": {
+    "gaze_center": 0.3082,
+    "gaze_on_screen": 0.3001,
+    "pose_side": 0.0929,
+    "pose_forward": 0.0693,
+    "pupil_offset_y": 0.0552,
+    "eye_span_ratio": 0.0396,
+    "nose_offset_y": 0.0381,
+    "pupil_offset_x": 0.0338,
+    "nose_offset_x": 0.0264,
+    "mouth_offset_x": 0.0209,
+    "eye_tilt": 0.015,
+    "pose_down": 0.0004,
+    "face_present": 0.0001,
+    "no_of_face": 0.0001
+  },
+  "comparativa_modelos": {
+    "LogisticRegression": {
+      "cv_f1_mean": 0.8484,
+      "cv_f1_std": 0.0105,
+      "test_accuracy": 0.8567,
+      "test_precision": 0.9103,
+      "test_recall": 0.7783,
+      "test_f1": 0.8392,
+      "confusion_matrix": [
+        [
+          603,
+          46
+        ],
+        [
+          133,
+          467
+        ]
+      ]
+    },
+    "MLPClassifier": {
+      "cv_f1_mean": 0.8701,
+      "cv_f1_std": 0.0125,
+      "test_accuracy": 0.8767,
+      "test_precision": 0.8899,
+      "test_recall": 0.8483,
+      "test_f1": 0.8686,
+      "confusion_matrix": [
+        [
+          586,
+          63
+        ],
+        [
+          91,
+          509
+        ]
+      ]
+    },
+    "RandomForestClassifier": {
+      "cv_f1_mean": 0.8599,
+      "cv_f1_std": 0.0111,
+      "test_accuracy": 0.8711,
+      "test_precision": 0.9088,
+      "test_recall": 0.8133,
+      "test_f1": 0.8584,
+      "confusion_matrix": [
+        [
+          600,
+          49
+        ],
+        [
+          112,
+          488
+        ]
+      ]
+    }
+  },
+  "archivo_exportado": "public/models/modelo_atencion.json",
+  "tamano_bytes": 91114
+}
