@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
+import IconoGoogle from '../components/IconoGoogle'
 
 export default function AdminLoginPage() {
   const { user, perfil, cargando, recargarPerfil, cerrarSesion } = useAuth()
@@ -12,6 +13,7 @@ export default function AdminLoginPage() {
   const [mostrarClave, setMostrarClave] = useState(false)
   const [error, setError] = useState('')
   const [enviando, setEnviando] = useState(false)
+  const [enviandoGoogle, setEnviandoGoogle] = useState(false)
 
   const yaEsAdmin = Boolean(
     user && (perfil?.rol === 'admin' || user?.app_metadata?.rol === 'admin')
@@ -22,6 +24,24 @@ export default function AdminLoginPage() {
       navigate('/admin', { replace: true })
     }
   }, [cargando, yaEsAdmin, navigate])
+
+  async function ingresarAdminGoogle() {
+    setError('')
+    setEnviandoGoogle(true)
+    try {
+      const { error: errOAuth } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/admin/login`,
+          queryParams: { prompt: 'select_account' }
+        }
+      })
+      if (errOAuth) throw errOAuth
+    } catch (err) {
+      setError(err?.message || 'No se pudo iniciar sesión con Google.')
+      setEnviandoGoogle(false)
+    }
+  }
 
   async function ingresarAdmin(e) {
     e.preventDefault()
@@ -84,6 +104,18 @@ export default function AdminLoginPage() {
 
         {error && <div className="alert alert-err">{error}</div>}
 
+        <button
+          type="button"
+          className="btn btn-google"
+          onClick={ingresarAdminGoogle}
+          disabled={enviando || enviandoGoogle}
+        >
+          <IconoGoogle />
+          <span>{enviandoGoogle ? 'Redirigiendo a Google...' : 'Continuar con Google'}</span>
+        </button>
+
+        <div className="auth-divider">o con correo y contraseña</div>
+
         <form className="form-grid" onSubmit={ingresarAdmin}>
           <div className="field">
             <label htmlFor="admin-email">Correo</label>
@@ -122,7 +154,7 @@ export default function AdminLoginPage() {
             </div>
           </div>
 
-          <button type="submit" className="btn btn-primary btn-block" disabled={enviando}>
+          <button type="submit" className="btn btn-primary btn-block" disabled={enviando || enviandoGoogle}>
             {enviando ? 'Verificando acceso...' : 'Ingresar al Panel Admin →'}
           </button>
         </form>
