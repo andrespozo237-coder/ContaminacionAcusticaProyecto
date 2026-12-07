@@ -210,7 +210,7 @@
   </g>
   <text x="496" y="230" font-size="12.5" font-weight="700" fill="#1e1e1e">Modelo ML</text>
   <text x="496" y="248" font-size="10" fill="#555555">Atento / Distraído</text>
-  <text x="496" y="264" font-size="9.2" font-style="italic" fill="#777777">JSON / ONNX local</text>
+  <text x="496" y="264" font-size="9.2" font-style="italic" fill="#777777">Random Forest · JSON</text>
 
   <!-- Flecha Modelo ML -> Correlación -->
   <line x1="515" y1="184" x2="515" y2="158" stroke="#2b2b2b" stroke-width="1.5" marker-end="url(#flecha)"/>
@@ -236,7 +236,7 @@
     <line x1="6" y1="38" x2="32" y2="38" stroke="#666666" stroke-width="1.4"/>
     <line x1="19" y1="23" x2="19" y2="44" stroke="#888888" stroke-width="1.2"/>
     <text x="50" y="21" font-size="11" font-weight="700" fill="#1e1e1e">Students Attention</text>
-    <text x="50" y="38" font-size="9.5" fill="#666666">~6,244 reg. · CSV</text>
+    <text x="50" y="38" font-size="9.5" fill="#666666">6,244 reg. · CSV</text>
   </g>
 
   <line x1="212" y1="62" x2="254" y2="62" stroke="#2b2b2b" stroke-width="1.4" marker-end="url(#flecha)"/>
@@ -268,7 +268,7 @@
     <polygon points="2,14 22,24 22,48 2,38" fill="#ebebeb" stroke="#1e1e1e" stroke-width="1.5"/>
     <polygon points="42,14 22,24 22,48 42,38" fill="#bdbdbd" stroke="#1e1e1e" stroke-width="1.5"/>
     <text x="54" y="21" font-size="11" font-weight="700" fill="#1e1e1e">Modelo ML</text>
-    <text x="54" y="38" font-size="9.5" fill="#666666">JSON / ONNX</text>
+    <text x="54" y="38" font-size="9.5" fill="#666666">Random Forest · JSON</text>
   </g>
 </g>
 
@@ -343,13 +343,13 @@
     <circle cx="-7" cy="0" r="5" fill="none" stroke="#1e1e1e" stroke-width="2"/>
     <line x1="-2" y1="0" x2="11" y2="0" stroke="#1e1e1e" stroke-width="2"/>
     <line x1="6" y1="0" x2="6" y2="4.5" stroke="#1e1e1e" stroke-width="2"/>
-    <text x="2" y="18" text-anchor="middle" font-size="9" font-weight="700" fill="#1e1e1e">Auth · API</text>
+    <text x="2" y="18" text-anchor="middle" font-size="9" font-weight="700" fill="#1e1e1e">Auth · OAuth</text>
   </g>
 
   <g transform="translate(64,170)">
     <path d="M 0 -10 L 9 -6 L 9 3 C 9 8 5 12 0 14 C -5 12 -9 8 -9 3 L -9 -6 Z" fill="#1e1e1e"/>
     <polyline points="-4,1 -1,4 5,-3" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/>
-    <text x="0" y="26" text-anchor="middle" font-size="9" font-weight="700" fill="#1e1e1e">RLS · SQL</text>
+    <text x="0" y="26" text-anchor="middle" font-size="9" font-weight="700" fill="#1e1e1e">RLS · Triggers</text>
   </g>
 
   <!-- Cilindro PostgreSQL grande y limpio a la derecha -->
@@ -361,7 +361,26 @@
     <path d="M 4 46 A 34 8.5 0 0 0 72 46" fill="none" stroke="#1e1e1e" stroke-width="1.2"/>
   </g>
   <text x="186" y="190" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e1e1e">PostgreSQL</text>
-  <text x="186" y="205" text-anchor="middle" font-size="9" fill="#555555">7 tablas · métricas IA</text>
+  <text x="186" y="205" text-anchor="middle" font-size="9" fill="#555555">7 tablas · vista resultados</text>
+</g>
+
+<!-- Flecha Google OAuth <-> Supabase Auth -->
+<line x1="1124" y1="414" x2="1124" y2="370" stroke="#2b2b2b" stroke-width="1.5" marker-start="url(#flecha)" marker-end="url(#flecha)"/>
+<rect x="1074" y="384" width="100" height="15" fill="#ffffff"/>
+<text x="1124" y="395" text-anchor="middle" font-size="8.6" font-weight="600" fill="#333333">OAuth 2.0 · JWT</text>
+
+<!-- Nodo Google OAuth 2.0 (Google Cloud Auth Platform) -->
+<g transform="translate(1004,418)">
+  <rect x="0" y="0" width="240" height="84" rx="8" fill="#ffffff" stroke="#1e1e1e" stroke-width="1.6"/>
+  <g transform="translate(22,22) scale(1.65)">
+    <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.54 5.54 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.54-5.17 3.54-8.87z"/>
+    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3c-1.07.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.09A12 12 0 0 0 12 24z"/>
+    <path fill="#FBBC05" d="M5.28 14.29A7.22 7.22 0 0 1 4.9 12c0-.79.14-1.56.38-2.29V6.62H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.38l3.99-3.09z"/>
+    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.62l3.99 3.09c.95-2.85 3.6-4.96 6.72-4.96z"/>
+  </g>
+  <text x="76" y="34" font-size="12.5" font-weight="700" fill="#1e1e1e">Google OAuth 2.0</text>
+  <text x="76" y="51" font-size="9.8" fill="#555555">Google Cloud Auth</text>
+  <text x="76" y="66" font-size="9" font-style="italic" fill="#777777">login estudiantes y admin</text>
 </g>
 
 <!-- Nube Vercel (compacta e icónica) -->
@@ -456,5 +475,5 @@
   <text x="50" y="113" text-anchor="middle" font-size="9.2" font-weight="700" fill="#1e1e1e">XLSX</text>
 </g>
 <text x="1428" y="636" text-anchor="middle" font-size="12" font-weight="700" fill="#1e1e1e">Archivo Excel</text>
-<text x="1428" y="652" text-anchor="middle" font-size="9.5" fill="#666666">datos y resumen estadístico</text>
+<text x="1428" y="652" text-anchor="middle" font-size="9.5" fill="#666666">4 hojas · datos y Wilcoxon</text>
 </svg>
