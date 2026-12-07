@@ -54,65 +54,72 @@ export default function PerfilPage() {
   }
 
   return (
-    <div className="auth-centered">
-      <h1>Perfil del participante</h1>
-      <p className="subtitle">
-        Completa tus datos académicos antes de iniciar la evaluación.
-      </p>
+    <div className="auth-stage">
+      <div className="auth-centered">
+        <span className="kicker">Universidad de las Fuerzas Armadas ESPE · Registro único</span>
+        <h1>Completa tu perfil académico</h1>
+        <p className="subtitle">
+          Solo te pedimos estos datos la primera vez que ingresas con Google
+          {user?.email ? ` (${user.email})` : ''}.
+        </p>
 
-      {error && <div className="alert alert-err">{error}</div>}
+        {error && <div className="alert alert-err">{error}</div>}
 
-      <form className="form-grid" onSubmit={guardarPerfil}>
-        <div className="field">
-          <label htmlFor="p-nombre">Nombre completo</label>
-          <input
-            id="p-nombre"
-            type="text"
-            value={nombre}
-            onChange={(e) => setNombre(e.target.value)}
-            minLength={3}
-            maxLength={60}
-            required
-          />
-        </div>
+        <form className="form-grid" onSubmit={guardarPerfil}>
+          <div className="field">
+            <label htmlFor="p-nombre">Nombre completo</label>
+            <input
+              id="p-nombre"
+              type="text"
+              value={nombre}
+              onChange={(e) => setNombre(e.target.value)}
+              minLength={3}
+              maxLength={60}
+              required
+            />
+          </div>
 
-        <div className="field">
-          <label htmlFor="p-departamento">Departamento</label>
-          <select
-            id="p-departamento"
-            value={carrera}
-            onChange={(e) => setCarrera(e.target.value)}
-            required
-          >
-            <option value="">Selecciona tu departamento</option>
-            {DEPARTAMENTOS_ESPE.map((dep) => (
-              <option key={dep} value={dep}>
-                {dep}
-              </option>
-            ))}
-          </select>
-        </div>
+          <div className="field">
+            <label htmlFor="p-departamento">Departamento</label>
+            <select
+              id="p-departamento"
+              value={carrera}
+              onChange={(e) => setCarrera(e.target.value)}
+              required
+            >
+              <option value="">Selecciona tu departamento</option>
+              {DEPARTAMENTOS_ESPE.map((dep) => (
+                <option key={dep} value={dep}>
+                  {dep}
+                </option>
+              ))}
+            </select>
+          </div>
 
-        <div className="field">
-          <label htmlFor="p-semestre">Semestre (1–12)</label>
-          <input
-            id="p-semestre"
-            type="number"
-            min={1}
-            max={12}
-            value={semestre}
-            onChange={(e) => setSemestre(e.target.value)}
-            placeholder="Ej. 5"
-            required
-          />
-        </div>
+          <div className="field">
+            <label htmlFor="p-semestre">Semestre</label>
+            <select
+              id="p-semestre"
+              value={semestre}
+              onChange={(e) => setSemestre(e.target.value)}
+              required
+            >
+              <option value="">Selecciona tu semestre</option>
+              {Array.from({ length: 10 }, (_, idx) => idx + 1).map((num) => (
+                <option key={num} value={String(num)}>
+                  {num}° Semestre
+                </option>
+              ))}
+            </select>
+          </div>
 
-        <div className="actions">
-          <button type="submit" className="btn btn-primary" disabled={guardando}>
-            {guardando ? 'Guardando...' : 'Guardar y continuar'}
-          </button>
-        </div>
-      </form>
+          <div className="actions">
+            <button type="submit" className="btn btn-primary btn-block" disabled={guardando}>
+              {guardando ? 'Guardando...' : 'Guardar y continuar →'}
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   )
 }

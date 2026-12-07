@@ -67,13 +67,13 @@
 
 - **Sincronización administrativa (`ACT-18`):** [`supabase/sprint4_admin.sql`](supabase/sprint4_admin.sql)
 - **Interfaz final y resultados del estudiante (`ACT-16`):**
-  - Registro completo con departamento académico y semestre, acceso con **Google OAuth** y política de privacidad en `/privacidad` ([`src/pages/LoginPage.jsx`](src/pages/LoginPage.jsx), [`src/pages/PrivacidadPage.jsx`](src/pages/PrivacidadPage.jsx)).
+  - Acceso directo con **Google OAuth**, política de privacidad en `/privacidad` y registro académico único (departamento y semestre) al primer ingreso ([`src/pages/LoginPage.jsx`](src/pages/LoginPage.jsx), [`src/pages/PerfilPage.jsx`](src/pages/PerfilPage.jsx), [`src/pages/PrivacidadPage.jsx`](src/pages/PrivacidadPage.jsx)).
   - Resumen comparativo *Calma vs. Ruido Urbano* con matriz individual pregunta por pregunta (`P1` a `P10`) en [`src/pages/CierrePage.jsx`](src/pages/CierrePage.jsx).
 - **Controles experimentales y validaciones (`ACT-17`):**
   - Verificación auditiva por canal estéreo (`Oído izquierdo` y `Oído derecho`) mediante `Web Audio API` ([`src/lib/tonoAudifonos.js`](src/lib/tonoAudifonos.js) y [`src/pages/PreparacionPage.jsx`](src/pages/PreparacionPage.jsx)).
   - Verificación de cámara local con modo de respaldo seguro ante ausencia de hardware, bloqueo de copiado/menú contextual, conteo automático de cambios de pestaña (`visibilitychange` / `blur`) y reanudación persistente en [`src/pages/EscenarioPage.jsx`](src/pages/EscenarioPage.jsx) y [`src/pages/PausaPage.jsx`](src/pages/PausaPage.jsx).
 - **Panel de Administrador, Estadística Inferencial y Excel (`ACT-18`):**
-  - Acceso exclusivo para investigadores en `/admin/login` ([`src/pages/AdminLoginPage.jsx`](src/pages/AdminLoginPage.jsx)) y panel de 3 módulos en `/admin` ([`src/pages/AdminPage.jsx`](src/pages/AdminPage.jsx)): *Análisis estadístico*, *Registro de sesiones* y *Gestión de usuarios*.
+  - Acceso exclusivo para investigadores con Google OAuth en `/admin/login` ([`src/pages/AdminLoginPage.jsx`](src/pages/AdminLoginPage.jsx)) y panel de 3 módulos en `/admin` ([`src/pages/AdminPage.jsx`](src/pages/AdminPage.jsx)): *Análisis estadístico*, *Registro de sesiones* y *Gestión de usuarios*.
   - Cálculo en vivo en JavaScript ([`src/lib/estadistica.js`](src/lib/estadistica.js)) de la **prueba de rangos con signo de Wilcoxon pareada** (distribución exacta para $n \le 20$ y aproximación normal corregida por empates para $n > 20$) y **t-test pareado de Student**, junto con gráficas comparativas SVG.
   - Exportación directa a **Excel (`.xlsx` de 4 hojas)** con SheetJS ([`src/lib/exportarExcel.js`](src/lib/exportarExcel.js)): `Resumen_Estadistico`, `Sesiones_Participantes`, `Escenarios_Detalle` y `Respuestas_Items`.
 

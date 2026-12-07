@@ -1,18 +1,16 @@
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
 export default function Layout({ children }) {
   const { user, perfil, cerrarSesion } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
-  const [searchParams, setSearchParams] = useSearchParams()
 
   const path = location.pathname
   const esRutaAdmin = path.startsWith('/admin')
   const esLoginAdmin = path === '/admin/login'
   const esLoginEstudiante = path === '/login'
   const esPrivacidad = path === '/privacidad'
-  const esModoRegistro = esLoginEstudiante && searchParams.get('modo') === 'registro'
 
   async function manejarSalida() {
     await cerrarSesion()
@@ -27,7 +25,7 @@ export default function Layout({ children }) {
     window.dispatchEvent(new CustomEvent('admin-toggle-menu'))
   }
 
-  const esFullBleed = path === '/admin' || (esLoginEstudiante && !esModoRegistro)
+  const esFullBleed = path === '/admin' || esLoginEstudiante
 
   return (
     <>
@@ -67,8 +65,8 @@ export default function Layout({ children }) {
         </div>
 
         <div className="topbar-right">
-          {/* En /login (modo iniciar sesión y sin sesión activa): enlace exclusivo a Panel Admin en nueva pestaña */}
-          {!user && esLoginEstudiante && !esModoRegistro && (
+          {/* En /login (sin sesión activa): enlace exclusivo a Panel Admin en nueva pestaña */}
+          {!user && esLoginEstudiante && (
             <a
               href="/admin/login"
               target="_blank"
@@ -77,17 +75,6 @@ export default function Layout({ children }) {
             >
               Panel Admin ↗
             </a>
-          )}
-
-          {/* En /login?modo=registro: botón volver a Iniciar sesión */}
-          {!user && esModoRegistro && (
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={() => setSearchParams({})}
-            >
-              ← Volver
-            </button>
           )}
 
           {/* En /admin/login o /privacidad (sin sesión): botón para regresar al inicio */}

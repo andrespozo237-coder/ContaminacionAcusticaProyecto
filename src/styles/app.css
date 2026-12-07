@@ -236,34 +236,6 @@ h2 {
   border-color: var(--primary);
 }
 
-.password-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.password-wrap input {
-  width: 100%;
-  padding-right: 44px;
-}
-
-.eye-btn {
-  position: absolute;
-  right: 10px;
-  background: transparent;
-  border: none;
-  color: var(--muted);
-  cursor: pointer;
-  padding: 5px 6px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.eye-btn:hover {
-  color: var(--text);
-}
-
 /* ================= BUTTONS ================= */
 .btn {
   display: inline-flex;
@@ -347,21 +319,34 @@ h2 {
   border-color: var(--primary);
 }
 
-.auth-divider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 18px 0;
-  color: var(--subtle);
-  font-size: 0.82rem;
+.btn-google-hero {
+  padding: 15px 22px;
+  font-size: 1rem;
+  border-radius: 4px;
+  box-shadow: 0 1px 2px rgba(29, 25, 22, 0.06);
 }
 
-.auth-divider::before,
-.auth-divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--border);
+.auth-steps {
+  margin: 0 0 24px;
+  padding: 16px 18px 16px 36px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--muted);
+  font-size: 0.92rem;
+  display: grid;
+  gap: 8px;
+}
+
+.auth-steps li strong {
+  color: var(--text);
+}
+
+.auth-privacy-note {
+  margin: 18px 0 0;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--subtle);
 }
 
 .link-btn {
@@ -670,31 +655,6 @@ h2 {
 
 .auth-admin-card h1 {
   font-size: 2.05rem;
-}
-
-.tab-switcher {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  border: 1px solid var(--border);
-  background: var(--surface-alt);
-  margin-bottom: 24px;
-}
-
-.tab-btn {
-  padding: 11px 14px;
-  font-size: 0.92rem;
-  font-weight: 600;
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  border-top: 2px solid transparent;
-}
-
-.tab-btn.active {
-  background: var(--surface);
-  color: var(--text);
-  border-top-color: var(--primary);
 }
 
 /* ================= PREPARACIÓN (2 COLUMNAS) ================= */

@@ -1,27 +1,7 @@
 import { useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { useAuth } from '../context/AuthContext'
 import IconoGoogle from '../components/IconoGoogle'
-import { DEPARTAMENTOS_ESPE, esPerfilCompleto, validarDatosPerfil } from '../lib/validacionPerfil'
-
-function IconoOjo({ visible }) {
-  if (visible) {
-    return (
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
-        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
-        <line x1="1" y1="1" x2="23" y2="23" />
-      </svg>
-    )
-  }
-  return (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-      <circle cx="12" cy="12" r="3" />
-    </svg>
-  )
-}
 
 function IlustracionOndaAcustica() {
   // 56 barras: tramo izquierdo suave (Calma) + tramo derecho dinámico con picos (Ruido Urbano)
@@ -188,286 +168,25 @@ function IlustracionOndaAcustica() {
 }
 
 export default function LoginPage() {
-  const [searchParams, setSearchParams] = useSearchParams()
-  const modo = searchParams.get('modo') === 'registro' ? 'registro' : 'login'
-
-  const [nombres, setNombres] = useState('')
-  const [apellidos, setApellidos] = useState('')
-  const [carrera, setCarrera] = useState('')
-  const [semestre, setSemestre] = useState('5')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [mostrarClave, setMostrarClave] = useState(false)
   const [error, setError] = useState('')
-  const [mensaje, setMensaje] = useState('')
-  const [enviando, setEnviando] = useState(false)
   const [enviandoGoogle, setEnviandoGoogle] = useState(false)
-
-  const { recargarPerfil } = useAuth()
-  const navigate = useNavigate()
 
   async function manejarLoginGoogle() {
     setError('')
-    setMensaje('')
     setEnviandoGoogle(true)
     try {
       const { error: errOAuth } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${window.location.origin}/preparacion`
+          redirectTo: `${window.location.origin}/preparacion`,
+          queryParams: { prompt: 'select_account' }
         }
       })
       if (errOAuth) throw errOAuth
     } catch (err) {
-      setError(err?.message || 'No se pudo iniciar sesión con Google. Verifica que Google OAuth esté habilitado en Supabase.')
+      setError(err?.message || 'No se pudo iniciar sesión con Google.')
       setEnviandoGoogle(false)
     }
-  }
-
-  function cambiarModo(nuevoModo) {
-    setError('')
-    setMensaje('')
-    if (nuevoModo === 'registro') {
-      setSearchParams({ modo: 'registro' })
-    } else {
-      setSearchParams({})
-    }
-  }
-
-  async function manejarEnvio(e) {
-    e.preventDefault()
-    setError('')
-    setMensaje('')
-
-    if (!email.trim() || !password) {
-      setError('Completa tu correo electrónico y contraseña.')
-      return
-    }
-
-    let datosPerfil = null
-    if (modo === 'registro') {
-      const nombreUnido = `${nombres.trim()} ${apellidos.trim()}`.replace(/\s+/g, ' ').trim()
-      datosPerfil = validarDatosPerfil({ nombre: nombreUnido, carrera, semestre })
-      if (datosPerfil.error) {
-        setError(datosPerfil.error)
-        return
-      }
-      if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
-        setError('La contraseña debe tener al menos 8 caracteres con letras y números.')
-        return
-      }
-    }
-
-    setEnviando(true)
-    try {
-      if (modo === 'login') {
-        const { data, error: errLogin } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password
-        })
-        if (errLogin) throw errLogin
-        const perfilCargado = await recargarPerfil(data.user?.id)
-        if (perfilCargado?.rol === 'admin' || data.user?.app_metadata?.rol === 'admin') {
-          navigate('/admin', { replace: true })
-          return
-        }
-        navigate(esPerfilCompleto(perfilCargado) ? '/preparacion' : '/perfil', { replace: true })
-      } else {
-        const { data, error: errReg } = await supabase.auth.signUp({
-          email: email.trim(),
-          password,
-          options: {
-            data: {
-              nombre: datosPerfil.nombre,
-              carrera: datosPerfil.carrera,
-              semestre: datosPerfil.semestre
-            }
-          }
-        })
-        if (errReg) throw errReg
-        if (!data.session) {
-          setMensaje('Se envió una confirmación por correo.')
-          setSearchParams({})
-        } else {
-          let perfilCargado = await recargarPerfil(data.user?.id)
-          if (!esPerfilCompleto(perfilCargado) && data.user?.id) {
-            await supabase
-              .from('perfiles')
-              .update({
-                nombre: datosPerfil.nombre,
-                carrera: datosPerfil.carrera,
-                semestre: datosPerfil.semestre
-              })
-              .eq('id', data.user.id)
-            perfilCargado = await recargarPerfil(data.user.id)
-          }
-          navigate(esPerfilCompleto(perfilCargado) ? '/preparacion' : '/perfil', { replace: true })
-        }
-      }
-    } catch (err) {
-      const msg = err?.message || 'No se pudo completar la autenticación.'
-      if (msg === 'Invalid login credentials') {
-        setError('Correo o contraseña incorrectos.')
-      } else if (msg === 'Email not confirmed') {
-        setError('Correo aún no confirmado. Revisa tu bandeja de entrada.')
-      } else {
-        setError(msg)
-      }
-    } finally {
-      setEnviando(false)
-    }
-  }
-
-  const selectorPestanas = (
-    <div className="tab-switcher">
-      <button
-        type="button"
-        className={`tab-btn ${modo === 'login' ? 'active' : ''}`}
-        onClick={() => cambiarModo('login')}
-      >
-        Iniciar sesión
-      </button>
-      <button
-        type="button"
-        className={`tab-btn ${modo === 'registro' ? 'active' : ''}`}
-        onClick={() => cambiarModo('registro')}
-      >
-        Crear cuenta nueva
-      </button>
-    </div>
-  )
-
-  const botonGoogle = (
-    <>
-      <button
-        type="button"
-        className="btn btn-google"
-        onClick={manejarLoginGoogle}
-        disabled={enviando || enviandoGoogle}
-      >
-        <IconoGoogle />
-        <span>{enviandoGoogle ? 'Redirigiendo a Google...' : 'Continuar con Google'}</span>
-      </button>
-      <div className="auth-divider">o con correo y contraseña</div>
-    </>
-  )
-
-  if (modo === 'registro') {
-    return (
-      <div className="auth-stage">
-        <div className="auth-centered">
-          <span className="kicker">Universidad de las Fuerzas Armadas ESPE</span>
-          <h1>Crear cuenta</h1>
-          {selectorPestanas}
-
-          {error && <div className="alert alert-err">{error}</div>}
-          {mensaje && <div className="alert alert-ok">{mensaje}</div>}
-
-          {botonGoogle}
-
-        <form className="form-grid" onSubmit={manejarEnvio}>
-          <div className="form-row-2">
-            <div className="field">
-              <label htmlFor="nombres">Nombres</label>
-              <input
-                id="nombres"
-                type="text"
-                value={nombres}
-                onChange={(e) => setNombres(e.target.value)}
-                placeholder="Ej. María Fernanda"
-                maxLength={40}
-                required
-              />
-            </div>
-
-            <div className="field">
-              <label htmlFor="apellidos">Apellidos</label>
-              <input
-                id="apellidos"
-                type="text"
-                value={apellidos}
-                onChange={(e) => setApellidos(e.target.value)}
-                placeholder="Ej. López Paredes"
-                maxLength={40}
-                required
-              />
-            </div>
-          </div>
-
-          <div className="field">
-            <label htmlFor="reg-email">Correo electrónico</label>
-            <input
-              id="reg-email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="mlopez@espe.edu.ec"
-              required
-            />
-          </div>
-
-          <div className="field">
-            <label htmlFor="reg-password">Contraseña</label>
-            <div className="password-wrap">
-              <input
-                id="reg-password"
-                type={mostrarClave ? 'text' : 'password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Mínimo 8 caracteres, letras y números"
-                required
-              />
-              <button
-                type="button"
-                className="eye-btn"
-                onClick={() => setMostrarClave((v) => !v)}
-                aria-label="Mostrar u ocultar contraseña"
-              >
-                <IconoOjo visible={mostrarClave} />
-              </button>
-            </div>
-          </div>
-
-          <div className="field">
-            <label htmlFor="departamento">Departamento</label>
-            <select
-              id="departamento"
-              value={carrera}
-              onChange={(e) => setCarrera(e.target.value)}
-              required
-            >
-              <option value="">Selecciona tu departamento</option>
-              {DEPARTAMENTOS_ESPE.map((dep) => (
-                <option key={dep} value={dep}>
-                  {dep}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="field">
-            <label htmlFor="semestre">Semestre</label>
-            <select
-              id="semestre"
-              value={semestre}
-              onChange={(e) => setSemestre(e.target.value)}
-              required
-            >
-              {Array.from({ length: 10 }, (_, idx) => idx + 1).map((num) => (
-                <option key={num} value={String(num)}>
-                  {num}° Semestre
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <button type="submit" className="btn btn-primary btn-block" disabled={enviando}>
-            {enviando ? 'Creando cuenta...' : 'Crear cuenta'}
-          </button>
-        </form>
-      </div>
-      </div>
-    )
   }
 
   return (
@@ -479,55 +198,27 @@ export default function LoginPage() {
           <p className="subtitle">
             Evaluación de comprensión lectora y atención bajo escenarios sonoros.
           </p>
-          {selectorPestanas}
+
+          <ol className="auth-steps">
+            <li>Ingresa en un clic con tu cuenta de <strong>Google</strong>.</li>
+            <li>Si es tu primera vez, selecciona tu <strong>departamento y semestre</strong>.</li>
+            <li>Realiza la evaluación con audífonos (~10 minutos en total).</li>
+          </ol>
 
           {error && <div className="alert alert-err">{error}</div>}
-          {mensaje && <div className="alert alert-ok">{mensaje}</div>}
 
-          {botonGoogle}
+          <button
+            type="button"
+            className="btn btn-google btn-google-hero"
+            onClick={manejarLoginGoogle}
+            disabled={enviandoGoogle}
+          >
+            <IconoGoogle />
+            <span>{enviandoGoogle ? 'Redirigiendo a Google...' : 'Continuar con Google'}</span>
+          </button>
 
-          <form className="form-grid" onSubmit={manejarEnvio}>
-            <div className="field">
-              <label htmlFor="email">Correo electrónico</label>
-              <input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="nombre@espe.edu.ec"
-                required
-              />
-            </div>
-
-            <div className="field">
-              <label htmlFor="password">Contraseña</label>
-              <div className="password-wrap">
-                <input
-                  id="password"
-                  type={mostrarClave ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••••••"
-                  required
-                />
-                <button
-                  type="button"
-                  className="eye-btn"
-                  onClick={() => setMostrarClave((v) => !v)}
-                  aria-label="Mostrar u ocultar contraseña"
-                >
-                  <IconoOjo visible={mostrarClave} />
-                </button>
-              </div>
-            </div>
-
-            <button type="submit" className="btn btn-primary btn-block" disabled={enviando}>
-              {enviando ? 'Ingresando...' : 'Ingresar'}
-            </button>
-          </form>
-
-          <p style={{ margin: '18px 0 0', fontSize: '0.84rem', color: 'var(--subtle)' }}>
-            Al ingresar aceptas el uso académico de tus métricas conforme a nuestra{' '}
+          <p className="auth-privacy-note">
+            El análisis visual de atención y el audio ocurren localmente en tu navegador sin grabar video.{' '}
             <Link to="/privacidad" style={{ color: 'var(--muted)', fontWeight: 600 }}>
               Política de privacidad
             </Link>
