@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { esPerfilCompleto } from '../lib/validacionPerfil'
 
@@ -9,6 +9,7 @@ export function AuthProvider({ children }) {
   const [authListo, setAuthListo] = useState(false)
   const [perfil, setPerfil] = useState(null)
   const [perfilUid, setPerfilUid] = useState(null)
+  const refrescoRolRef = useRef(new Set())
 
   const cargarPerfil = useCallback(async (uid) => {
     if (!uid) {
@@ -74,6 +75,16 @@ export function AuthProvider({ children }) {
     if (perfilUid === userId) return
     cargarPerfil(userId)
   }, [authListo, userId, perfilUid, cargarPerfil])
+
+  // Si el perfil ya tiene rol admin pero el JWT inicial aún no refleja app_metadata.rol, refresca una vez
+  useEffect(() => {
+    if (!authListo || !userId || !perfil) return
+    if (perfil.rol !== 'admin') return
+    if (session?.user?.app_metadata?.rol === 'admin') return
+    if (refrescoRolRef.current.has(userId)) return
+    refrescoRolRef.current.add(userId)
+    supabase.auth.refreshSession().catch(() => {})
+  }, [authListo, userId, perfil, session?.user?.app_metadata?.rol])
 
   const perfilCompleto = esPerfilCompleto(perfil)
 

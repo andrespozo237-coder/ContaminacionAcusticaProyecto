@@ -52,7 +52,9 @@ begin
   end if;
 
   v_rol := case
-    when (new.raw_app_meta_data ->> 'rol') = 'admin' then 'admin'
+    when (new.raw_app_meta_data ->> 'rol') = 'admin'
+      or lower(coalesce(new.email, '')) in ('andrespozo237@gmail.com', 'xaviercamaton@gmail.com')
+    then 'admin'
     else 'estudiante'
   end;
 
