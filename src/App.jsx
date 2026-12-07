@@ -7,19 +7,25 @@ import PreparacionPage from './pages/PreparacionPage'
 import EscenarioPage from './pages/EscenarioPage'
 import PausaPage from './pages/PausaPage'
 import CierrePage from './pages/CierrePage'
+import PrivacidadPage from './pages/PrivacidadPage'
+import AdminLoginPage from './pages/AdminLoginPage'
+import AdminPage from './pages/AdminPage'
+
+function PantallaCarga() {
+  return (
+    <div className="card" style={{ maxWidth: 480, margin: '40px auto', textAlign: 'center' }}>
+      <p style={{ margin: 0, color: 'var(--muted)' }}>Cargando sesión...</p>
+    </div>
+  )
+}
 
 function RutaProtegida({ children, requierePerfil = true }) {
-  const { user, perfilCompleto, cargando } = useAuth()
+  const { user, perfil, perfilCompleto, cargando } = useAuth()
 
-  if (cargando) {
-    return (
-      <div className="card">
-        <p>Cargando sesión...</p>
-      </div>
-    )
-  }
-  if (!user) {
-    return <Navigate to="/login" replace />
+  if (cargando) return <PantallaCarga />
+  if (!user) return <Navigate to="/login" replace />
+  if (perfil?.rol === 'admin' || user?.app_metadata?.rol === 'admin') {
+    return <Navigate to="/admin" replace />
   }
   if (requierePerfil && !perfilCompleto) {
     return <Navigate to="/perfil" replace />
@@ -28,17 +34,23 @@ function RutaProtegida({ children, requierePerfil = true }) {
 }
 
 function RutaPublica({ children }) {
-  const { user, perfilCompleto, cargando } = useAuth()
-  if (cargando) {
-    return (
-      <div className="card">
-        <p>Cargando sesión...</p>
-      </div>
-    )
-  }
+  const { user, perfil, perfilCompleto, cargando } = useAuth()
+  if (cargando) return <PantallaCarga />
   if (user) {
+    if (perfil?.rol === 'admin' || user?.app_metadata?.rol === 'admin') {
+      return <Navigate to="/admin" replace />
+    }
     return <Navigate to={perfilCompleto ? '/preparacion' : '/perfil'} replace />
   }
+  return children
+}
+
+function RutaAdmin({ children }) {
+  const { user, perfil, cargando } = useAuth()
+  if (cargando) return <PantallaCarga />
+  if (!user) return <Navigate to="/admin/login" replace />
+  const esAdmin = perfil?.rol === 'admin' || user?.app_metadata?.rol === 'admin'
+  if (!esAdmin) return <Navigate to="/preparacion" replace />
   return children
 }
 
@@ -94,6 +106,16 @@ export default function App() {
                 <RutaProtegida>
                   <CierrePage />
                 </RutaProtegida>
+              }
+            />
+            <Route path="/privacidad" element={<PrivacidadPage />} />
+            <Route path="/admin/login" element={<AdminLoginPage />} />
+            <Route
+              path="/admin"
+              element={
+                <RutaAdmin>
+                  <AdminPage />
+                </RutaAdmin>
               }
             />
             <Route path="*" element={<Navigate to="/login" replace />} />

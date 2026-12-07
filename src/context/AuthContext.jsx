@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { esPerfilCompleto } from '../lib/validacionPerfil'
 
 const AuthContext = createContext(null)
 
@@ -18,7 +19,7 @@ export function AuthProvider({ children }) {
     try {
       const { data, error } = await supabase
         .from('perfiles')
-        .select('id, nombre, carrera, semestre, rol')
+        .select('id, nombre, email, carrera, semestre, rol')
         .eq('id', uid)
         .maybeSingle()
 
@@ -74,14 +75,7 @@ export function AuthProvider({ children }) {
     cargarPerfil(userId)
   }, [authListo, userId, perfilUid, cargarPerfil])
 
-  const perfilCompleto = Boolean(
-    perfil?.nombre &&
-    perfil.nombre.trim().length >= 3 &&
-    perfil?.carrera &&
-    perfil.carrera.trim().length >= 3 &&
-    perfil?.semestre >= 1 &&
-    perfil?.semestre <= 12
-  )
+  const perfilCompleto = esPerfilCompleto(perfil)
 
   async function recargarPerfil(userIdOverride) {
     const uid = userIdOverride || userId

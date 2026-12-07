@@ -2,15 +2,26 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
+import { reproducirTonoLateral } from '../lib/tonoAudifonos'
 
 export default function PreparacionPage() {
-  const { user } = useAuth()
+  const { user, perfil } = useAuth()
   const navigate = useNavigate()
 
   const [consentimiento, setConsentimiento] = useState(false)
   const [volumenOk, setVolumenOk] = useState(false)
   const [tipoAudifono, setTipoAudifono] = useState('diadema')
+
+  // Verificación de audífonos por oído (ACT-17)
+  const [oidosVerificados, setOidosVerificados] = useState({ izquierdo: false, derecho: false })
+  const [ladoActualTono, setLadoActualTono] = useState(null)
+  const [reproduciendoTono, setReproduciendoTono] = useState(false)
+  const [mensajeAudio, setMensajeAudio] = useState('')
+
+  // Verificación de cámara local y respaldo seguro ante fallo de hardware (ACT-17)
   const [estadoCamara, setEstadoCamara] = useState('pendiente') // pendiente | lista | error
+  const [permitirRespaldoSinCamara, setPermitirRespaldoSinCamara] = useState(false)
+
   const [sesionAbierta, setSesionAbierta] = useState(null)
   const [sesionCompletada, setSesionCompletada] = useState(false)
   const [error, setError] = useState('')
@@ -20,6 +31,11 @@ export default function PreparacionPage() {
   const streamRef = useRef(null)
 
   useEffect(() => {
+    if (perfil?.rol === 'admin') {
+      navigate('/admin', { replace: true })
+      return
+    }
+
     let activo = true
     async function revisarSesiones() {
       const { data } = await supabase
@@ -44,7 +60,7 @@ export default function PreparacionPage() {
       activo = false
       detenerPreview()
     }
-  }, [user.id])
+  }, [user.id, perfil?.rol, navigate])
 
   function detenerPreview() {
     if (streamRef.current) {
@@ -53,6 +69,55 @@ export default function PreparacionPage() {
     }
     if (videoRef.current) {
       videoRef.current.srcObject = null
+    }
+  }
+
+  async function probarTonoLateral() {
+    if (reproduciendoTono) return
+    setError('')
+    setMensajeAudio('')
+
+    let objetivo = 'izquierdo'
+    if (!oidosVerificados.izquierdo && !oidosVerificados.derecho) {
+      objetivo = Math.random() < 0.5 ? 'izquierdo' : 'derecho'
+    } else if (!oidosVerificados.izquierdo) {
+      objetivo = 'izquierdo'
+    } else if (!oidosVerificados.derecho) {
+      objetivo = 'derecho'
+    } else {
+      objetivo = Math.random() < 0.5 ? 'izquierdo' : 'derecho'
+    }
+
+    setLadoActualTono(objetivo)
+    setReproduciendoTono(true)
+    try {
+      await reproducirTonoLateral(objetivo)
+      setMensajeAudio('Selecciona en qué oído escuchaste el tono.')
+    } catch {
+      setError('No se pudo reproducir el tono de prueba en el navegador.')
+    } finally {
+      setReproduciendoTono(false)
+    }
+  }
+
+  function responderOido(ladoElegido) {
+    setError('')
+    if (!ladoActualTono) {
+      setMensajeAudio('Primero haz clic en Reproducir tono.')
+      return
+    }
+    if (ladoElegido === ladoActualTono) {
+      const nuevo = { ...oidosVerificados, [ladoElegido]: true }
+      setOidosVerificados(nuevo)
+      setLadoActualTono(null)
+      if (nuevo.izquierdo && nuevo.derecho) {
+        setMensajeAudio('Ambos oídos verificados correctamente.')
+      } else {
+        setMensajeAudio('Correcto. Pulsa Reproducir tono una vez más para comprobar el otro oído.')
+      }
+    } else {
+      setLadoActualTono(null)
+      setMensajeAudio('Ese tono sonó en el oído contrario. Revisa la posición L/R de tus audífonos y vuelve a probar.')
     }
   }
 
@@ -70,9 +135,13 @@ export default function PreparacionPage() {
         await videoRef.current.play()
       }
       setEstadoCamara('lista')
+      setPermitirRespaldoSinCamara(false)
+      sessionStorage.removeItem('modo_sin_camara')
     } catch {
       setEstadoCamara('error')
-      setError('No se pudo activar la cámara web. Es obligatoria para iniciar la prueba; concede el permiso e inténtalo de nuevo.')
+      setError(
+        'No se detectó cámara disponible o el permiso fue denegado. Concede permiso o activa el modo de respaldo seguro abajo si tu equipo no dispone de cámara.'
+      )
     }
   }
 
@@ -84,15 +153,28 @@ export default function PreparacionPage() {
     return '/escenario/1'
   }
 
+  const conteoOidos = (oidosVerificados.izquierdo ? 1 : 0) + (oidosVerificados.derecho ? 1 : 0)
+  const audifonosListos = conteoOidos === 2
+
   async function iniciarPrueba() {
     setError('')
     if (!consentimiento || !volumenOk) {
-      setError('Debes aceptar el consentimiento y confirmar el volumen al 50 % con audífonos.')
+      setError('Debes aceptar el consentimiento informado y confirmar tus audífonos al 50 % de volumen.')
       return
     }
-    if (estadoCamara !== 'lista') {
-      setError('Debes activar y verificar tu cámara web local antes de iniciar la prueba.')
+    if (!audifonosListos && !sesionAbierta) {
+      setError('Completa la verificación de audífonos en ambos oídos (2/2) antes de comenzar.')
       return
+    }
+    if (estadoCamara !== 'lista' && !permitirRespaldoSinCamara) {
+      setError('Prueba tu cámara web local antes de iniciar la evaluación.')
+      return
+    }
+
+    if (permitirRespaldoSinCamara && estadoCamara !== 'lista') {
+      sessionStorage.setItem('modo_sin_camara', '1')
+    } else {
+      sessionStorage.removeItem('modo_sin_camara')
     }
 
     setIniciando(true)
@@ -128,113 +210,181 @@ export default function PreparacionPage() {
 
   return (
     <div className="card">
-      <h1>Preparación de la prueba</h1>
-      <p className="subtitle">
-        Leerás dos textos breves y responderás 10 preguntas por cada uno (con una pausa de 1 minuto entre ambos).
-      </p>
+      <div className="prep-header">
+        <h1>Preparación de la prueba</h1>
+        <p className="subtitle" style={{ marginBottom: 0 }}>
+          Leerás dos textos breves y responderás 10 preguntas por cada uno, con una pausa controlada de 1 minuto entre ambos.
+        </p>
+      </div>
 
       {sesionCompletada && !sesionAbierta && (
         <div className="alert alert-ok">
-          Ya registraste una sesión completada. Puedes ver tu resumen o iniciar una nueva prueba.{' '}
+          Ya registraste una sesión completada anteriormente.{' '}
           <button type="button" className="link-btn" onClick={() => navigate('/cierre')}>
-            Ver último resumen
+            Ver último resumen de resultados
           </button>
         </div>
       )}
 
       {sesionAbierta && (
         <div className="alert alert-warn">
-          Tienes una sesión en curso (etapa actual: <strong>{sesionAbierta.etapa}</strong>). Al continuar se reanudará automáticamente.
+          Tienes una sesión en curso (etapa actual: <strong>{sesionAbierta.etapa}</strong>). Marca las casillas y verifica tu cámara para reanudarla donde la dejaste.
         </div>
       )}
 
       {error && <div className="alert alert-err">{error}</div>}
 
-      <div className="form-grid">
-        <label className="check-item">
-          <input
-            type="checkbox"
-            checked={consentimiento}
-            onChange={(e) => setConsentimiento(e.target.checked)}
-          />
-          <span>
-            <strong>Consentimiento informado y privacidad:</strong> acepto participar en el estudio académico.
-            Entiendo que la cámara web se procesa <strong>únicamente de forma local en mi navegador</strong> para
-            medir atención visual (MediaPipe + ML) y que <strong>nunca se graba ni se sube ningún video</strong>.
-          </span>
-        </label>
+      <div className="prep-grid">
+        {/* COLUMNA IZQUIERDA: CONSENTIMIENTO Y AUDÍFONOS */}
+        <div className="form-grid">
+          <label className="check-card">
+            <input
+              type="checkbox"
+              checked={consentimiento}
+              onChange={(e) => setConsentimiento(e.target.checked)}
+            />
+            <span>
+              <strong>Consentimiento informado y privacidad</strong>
+              Acepto participar en el estudio académico. La cámara web se procesa únicamente de forma local en mi navegador para medir atención visual y nunca se graba ni sube video.
+            </span>
+          </label>
 
-        <label className="check-item">
-          <input
-            type="checkbox"
-            checked={volumenOk}
-            onChange={(e) => setVolumenOk(e.target.checked)}
-          />
-          <span>
-            <strong>Audífonos al 50 %:</strong> llevo puestos mis audífonos estéreo y el volumen del computador está
-            ajustado al <strong>50 %</strong> (no se usa micrófono).
-          </span>
-        </label>
+          <label className="check-card">
+            <input
+              type="checkbox"
+              checked={volumenOk}
+              onChange={(e) => setVolumenOk(e.target.checked)}
+            />
+            <span>
+              <strong>Audífonos estéreo al 50 % de volumen</strong>
+              Llevo puestos mis audífonos estéreo y ajusté el volumen del computador al 50 %. No se utiliza micrófono.
+            </span>
+          </label>
 
-        <div className="field">
-          <label>Tipo de audífonos que estás usando</label>
-          <div className="radio-row">
-            <label className={`radio-card ${tipoAudifono === 'diadema' ? 'active' : ''}`}>
-              <input
-                type="radio"
-                name="audifono"
-                value="diadema"
-                checked={tipoAudifono === 'diadema'}
-                onChange={() => setTipoAudifono('diadema')}
-              />
-              <span>Diadema (over-ear / on-ear)</span>
-            </label>
-            <label className={`radio-card ${tipoAudifono === 'boton' ? 'active' : ''}`}>
-              <input
-                type="radio"
-                name="audifono"
-                value="boton"
-                checked={tipoAudifono === 'boton'}
-                onChange={() => setTipoAudifono('boton')}
-              />
-              <span>Botón (in-ear / earbuds)</span>
-            </label>
+          <div>
+            <span className="kicker">Tipo de audífonos</span>
+            <div className="radio-row">
+              <button
+                type="button"
+                className={`radio-pill ${tipoAudifono === 'diadema' ? 'active' : ''}`}
+                onClick={() => setTipoAudifono('diadema')}
+              >
+                Diadema (over-ear / on-ear)
+              </button>
+              <button
+                type="button"
+                className={`radio-pill ${tipoAudifono === 'boton' ? 'active' : ''}`}
+                onClick={() => setTipoAudifono('boton')}
+              >
+                Botón (in-ear / earbuds)
+              </button>
+            </div>
           </div>
-        </div>
 
-        <div className="field">
-          <label>Verificación de cámara local (obligatoria · sin grabación)</label>
-          <div className="camera-preview-wrap">
-            <video ref={videoRef} className="camera-video" muted playsInline />
-            <div style={{ flex: 1, minWidth: 220 }}>
-              <p style={{ margin: '0 0 8px', fontSize: '0.9rem', color: '#444' }}>
-                Estado:{' '}
-                <span className={`badge ${estadoCamara === 'lista' ? 'badge-ok' : 'badge-warn'}`}>
-                  {estadoCamara === 'lista'
-                    ? 'Cámara local lista'
-                    : estadoCamara === 'error'
-                      ? 'Permiso requerido'
-                      : 'Pendiente de verificar'}
+          <div>
+            <span className="kicker">Verificación de audífonos por oído</span>
+            <div className="ear-box">
+              <div className="ear-box-head">
+                <span>Escucha el tono lateral y selecciona el oído:</span>
+                <span className={`badge ${audifonosListos ? 'badge-ok' : ''}`}>
+                  Verificado {conteoOidos}/2
                 </span>
-              </p>
-              <div className="actions" style={{ marginTop: 8 }}>
-                <button type="button" className="btn btn-secondary" onClick={probarCamara}>
-                  {estadoCamara === 'lista' ? 'Volver a probar cámara' : 'Activar y verificar cámara local'}
+              </div>
+              <div className="actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={probarTonoLateral}
+                  disabled={reproduciendoTono}
+                >
+                  {reproduciendoTono ? 'Sonando...' : 'Reproducir tono'}
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${oidosVerificados.izquierdo ? 'btn-primary' : 'btn-outline'}`}
+                  onClick={() => responderOido('izquierdo')}
+                >
+                  Oído izquierdo {oidosVerificados.izquierdo ? '✓' : ''}
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${oidosVerificados.derecho ? 'btn-primary' : 'btn-outline'}`}
+                  onClick={() => responderOido('derecho')}
+                >
+                  Oído derecho {oidosVerificados.derecho ? '✓' : ''}
                 </button>
               </div>
+              {mensajeAudio && (
+                <p style={{ margin: '8px 0 0', fontSize: '0.78rem', color: 'var(--muted)' }}>
+                  {mensajeAudio}
+                </p>
+              )}
             </div>
           </div>
         </div>
-      </div>
 
-      <div className="actions" style={{ marginTop: 22 }}>
-        <button type="button" className="btn btn-primary" onClick={iniciarPrueba} disabled={iniciando}>
-          {iniciando
-            ? 'Iniciando...'
-            : sesionAbierta
-              ? 'Reanudar prueba'
-              : 'Comenzar Escenario 1'}
-        </button>
+        {/* COLUMNA DERECHA: CÁMARA LOCAL + BOTÓN INICIO */}
+        <div>
+          <span className="kicker">Verificación de cámara local</span>
+          <div className="camera-stage">
+            <video
+              ref={videoRef}
+              muted
+              playsInline
+              style={{ display: estadoCamara === 'lista' ? 'block' : 'none' }}
+            />
+            {estadoCamara !== 'lista' && (
+              <svg width="88" height="88" viewBox="0 0 88 88" fill="none" aria-hidden="true">
+                <circle cx="44" cy="44" r="32" stroke="#5a534c" strokeWidth="1.3" />
+                <circle cx="34" cy="38" r="3.5" stroke="#787067" strokeWidth="1.3" />
+                <circle cx="54" cy="38" r="3.5" stroke="#787067" strokeWidth="1.3" />
+                <path d="M44 36V48H48" stroke="#787067" strokeWidth="1.3" strokeLinecap="round" />
+                <path d="M35 57C38 60 50 60 53 57" stroke="#787067" strokeWidth="1.3" strokeLinecap="round" />
+              </svg>
+            )}
+            <span className="camera-stage-badge">
+              {estadoCamara === 'lista'
+                ? 'Cámara local lista'
+                : estadoCamara === 'error'
+                  ? 'Sin señal de cámara'
+                  : 'Vista previa apagada'}
+            </span>
+          </div>
+
+          <div className="camera-meta-row">
+            <span>Procesamiento 100 % en memoria local. No se almacena video.</span>
+            <button type="button" className="btn btn-outline btn-sm" onClick={probarCamara}>
+              Probar cámara
+            </button>
+          </div>
+
+          {estadoCamara === 'error' && (
+            <label className="check-card" style={{ marginBottom: 14 }}>
+              <input
+                type="checkbox"
+                checked={permitirRespaldoSinCamara}
+                onChange={(e) => setPermitirRespaldoSinCamara(e.target.checked)}
+              />
+              <span>
+                <strong>Modo de respaldo seguro sin cámara</strong>
+                Continuar registrando tiempos, respuestas y picos acústicos sin seguimiento facial (`camara_activa = false`).
+              </span>
+            </label>
+          )}
+
+          <button
+            type="button"
+            className="btn btn-primary btn-block"
+            onClick={iniciarPrueba}
+            disabled={iniciando}
+          >
+            {iniciando
+              ? 'Iniciando evaluación...'
+              : sesionAbierta
+                ? 'Reanudar prueba →'
+                : 'Comenzar Escenario 1 →'}
+          </button>
+        </div>
       </div>
     </div>
   )

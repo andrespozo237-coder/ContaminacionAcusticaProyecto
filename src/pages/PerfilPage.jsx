@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
+import { DEPARTAMENTOS_ESPE, validarDatosPerfil } from '../lib/validacionPerfil'
 
 export default function PerfilPage() {
   const { user, perfil, perfilCompleto, cargando, recargarPerfil } = useAuth()
@@ -29,20 +30,9 @@ export default function PerfilPage() {
     e.preventDefault()
     setError('')
 
-    const n = nombre.trim()
-    const c = carrera.trim()
-    const s = Number(semestre)
-
-    if (n.length < 3 || n.length > 60) {
-      setError('El nombre debe tener entre 3 y 60 caracteres.')
-      return
-    }
-    if (c.length < 3 || c.length > 100) {
-      setError('Indica tu carrera (entre 3 y 100 caracteres).')
-      return
-    }
-    if (!Number.isInteger(s) || s < 1 || s > 12) {
-      setError('El semestre debe ser un número entero entre 1 y 12.')
+    const datos = validarDatosPerfil({ nombre, carrera, semestre })
+    if (datos.error) {
+      setError(datos.error)
       return
     }
 
@@ -50,7 +40,7 @@ export default function PerfilPage() {
     try {
       const { error: errUpd } = await supabase
         .from('perfiles')
-        .update({ nombre: n, carrera: c, semestre: s })
+        .update({ nombre: datos.nombre, carrera: datos.carrera, semestre: datos.semestre })
         .eq('id', user.id)
 
       if (errUpd) throw errUpd
@@ -64,7 +54,7 @@ export default function PerfilPage() {
   }
 
   return (
-    <div className="card" style={{ maxWidth: 560, margin: '16px auto' }}>
+    <div className="auth-centered">
       <h1>Perfil del participante</h1>
       <p className="subtitle">
         Completa tus datos académicos antes de iniciar la evaluación.
@@ -87,17 +77,20 @@ export default function PerfilPage() {
         </div>
 
         <div className="field">
-          <label htmlFor="p-carrera">Carrera</label>
-          <input
-            id="p-carrera"
-            type="text"
+          <label htmlFor="p-departamento">Departamento</label>
+          <select
+            id="p-departamento"
             value={carrera}
             onChange={(e) => setCarrera(e.target.value)}
-            placeholder="Ej. Ingeniería en Tecnologías de la Información"
-            minLength={3}
-            maxLength={100}
             required
-          />
+          >
+            <option value="">Selecciona tu departamento</option>
+            {DEPARTAMENTOS_ESPE.map((dep) => (
+              <option key={dep} value={dep}>
+                {dep}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="field">
