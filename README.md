@@ -73,7 +73,7 @@
   - Verificación auditiva por canal estéreo (`Oído izquierdo` y `Oído derecho`) mediante `Web Audio API` ([`src/lib/tonoAudifonos.js`](src/lib/tonoAudifonos.js) y [`src/pages/PreparacionPage.jsx`](src/pages/PreparacionPage.jsx)).
   - Verificación de cámara local con modo de respaldo seguro ante ausencia de hardware, bloqueo de copiado/menú contextual, conteo automático de cambios de pestaña (`visibilitychange` / `blur`) y reanudación persistente en [`src/pages/EscenarioPage.jsx`](src/pages/EscenarioPage.jsx) y [`src/pages/PausaPage.jsx`](src/pages/PausaPage.jsx).
 - **Panel de Administrador, Estadística Inferencial y Excel (`ACT-18`):**
-  - Acceso exclusivo para investigadores con Google OAuth en `/admin/login` ([`src/pages/AdminLoginPage.jsx`](src/pages/AdminLoginPage.jsx)) y panel de 3 módulos en `/admin` ([`src/pages/AdminPage.jsx`](src/pages/AdminPage.jsx)): *Análisis estadístico*, *Registro de sesiones* y *Gestión de usuarios*.
+  - Acceso exclusivo para investigadores desde `/login` (con redirección automática por rol hacia `/admin`) y panel de 3 módulos ([`src/pages/AdminPage.jsx`](src/pages/AdminPage.jsx)): *Análisis estadístico*, *Registro de sesiones* y *Gestión de usuarios*.
   - Cálculo en vivo en JavaScript ([`src/lib/estadistica.js`](src/lib/estadistica.js)) de la **prueba de rangos con signo de Wilcoxon pareada** (distribución exacta para $n \le 20$ y aproximación normal corregida por empates para $n > 20$) y **t-test pareado de Student**, junto con gráficas comparativas SVG.
   - Exportación directa a **Excel (`.xlsx` de 4 hojas)** con SheetJS ([`src/lib/exportarExcel.js`](src/lib/exportarExcel.js)): `Resumen_Estadistico`, `Sesiones_Participantes`, `Escenarios_Detalle` y `Respuestas_Items`.
 
@@ -93,7 +93,7 @@
    ```
 3. Abrir `http://localhost:5173`:
    - **Flujo del estudiante:** `/login` → `/preparacion` → `/escenario/1` → `/pausa` → `/escenario/2` → `/cierre`.
-   - **Portal del administrador:** botón `Panel Admin ↗` desde `/login` (o directamente `/admin/login` → `/admin`).
+   - **Portal del administrador:** iniciar sesión con Google en `/login` con una cuenta con rol `admin` redirige automáticamente a `/admin`.
 
 ## Configuración lista para despliegue SPA (Vercel)
 

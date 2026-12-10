@@ -8,7 +8,6 @@ import EscenarioPage from './pages/EscenarioPage'
 import PausaPage from './pages/PausaPage'
 import CierrePage from './pages/CierrePage'
 import PrivacidadPage from './pages/PrivacidadPage'
-import AdminLoginPage from './pages/AdminLoginPage'
 import AdminPage from './pages/AdminPage'
 
 function PantallaCarga() {
@@ -48,7 +47,7 @@ function RutaPublica({ children }) {
 function RutaAdmin({ children }) {
   const { user, perfil, cargando } = useAuth()
   if (cargando) return <PantallaCarga />
-  if (!user) return <Navigate to="/admin/login" replace />
+  if (!user) return <Navigate to="/login" replace />
   const esAdmin = perfil?.rol === 'admin' || user?.app_metadata?.rol === 'admin'
   if (!esAdmin) return <Navigate to="/preparacion" replace />
   return children
@@ -109,7 +108,6 @@ export default function App() {
               }
             />
             <Route path="/privacidad" element={<PrivacidadPage />} />
-            <Route path="/admin/login" element={<AdminLoginPage />} />
             <Route
               path="/admin"
               element={

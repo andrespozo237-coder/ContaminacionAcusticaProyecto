@@ -294,6 +294,33 @@ h2 {
   border-color: var(--border-strong);
 }
 
+.btn-audio {
+  background: #9a5b13;
+  color: #ffffff;
+  border-color: #824b0d;
+}
+
+.btn-audio:hover:not(:disabled) {
+  background: #7f490c;
+  border-color: #693b08;
+}
+
+.btn-audio.is-playing {
+  background: #7f490c;
+  box-shadow: 0 0 0 3px rgba(154, 91, 19, 0.22);
+}
+
+.btn-ear-ok {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+  border-color: var(--ok-border);
+}
+
+.btn-ear-ok:hover:not(:disabled) {
+  background: #e1f2e6;
+  border-color: #9dd0ad;
+}
+
 .btn-sm {
   padding: 8px 14px;
   font-size: 0.86rem;
@@ -648,15 +675,6 @@ h2 {
   overflow: hidden;
 }
 
-.auth-admin-card {
-  max-width: 640px;
-  padding: 52px 56px;
-}
-
-.auth-admin-card h1 {
-  font-size: 2.05rem;
-}
-
 /* ================= PREPARACIÓN (2 COLUMNAS) ================= */
 .prep-header {
   text-align: center;
@@ -704,7 +722,12 @@ h2 {
 }
 
 .radio-pill {
-  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 12px;
   border: 1px solid var(--border);
   background: var(--surface);
   border-radius: 3px;
@@ -716,12 +739,53 @@ h2 {
   transition: all 0.15s ease;
 }
 
+.radio-pill:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
 .radio-pill.active {
   border-color: var(--primary);
   border-left-width: 4px;
   color: var(--text);
   font-weight: 600;
   background: var(--surface-alt);
+}
+
+.radio-pill-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  transition: all 0.15s ease;
+}
+
+.radio-pill.active .radio-pill-icon {
+  background: var(--surface);
+  border-color: var(--accent-bronze);
+  color: var(--primary);
+}
+
+.radio-pill-title {
+  display: block;
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: inherit;
+  line-height: 1.2;
+}
+
+.radio-pill-desc {
+  display: block;
+  font-size: 0.77rem;
+  font-weight: 400;
+  color: var(--subtle);
+  line-height: 1.3;
+  margin-top: 2px;
 }
 
 .ear-box {
@@ -736,9 +800,55 @@ h2 {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  margin-bottom: 12px;
+  margin-bottom: 6px;
   font-size: 0.92rem;
   font-weight: 600;
+}
+
+.ear-box-help {
+  margin: 0 0 12px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.ear-box-help strong {
+  color: var(--text);
+}
+
+.ear-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.ear-choices.awaiting .btn-outline {
+  border-color: var(--accent-bronze);
+  background: var(--surface-alt);
+}
+
+.ear-feedback {
+  margin: 10px 0 0;
+  padding: 8px 11px;
+  border-radius: 3px;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text);
+}
+
+.ear-feedback-ok {
+  background: var(--ok-bg);
+  border-color: var(--ok-border);
+  color: var(--ok-text);
+}
+
+.ear-feedback-warn {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  color: var(--warn-text);
 }
 
 .camera-stage {
@@ -1564,5 +1674,12 @@ h2 {
   .auth-left,
   .auth-centered {
     padding: 24px 20px;
+  }
+}
+
+@media (max-width: 520px) {
+  .radio-row,
+  .ear-choices {
+    grid-template-columns: 1fr;
   }
 }

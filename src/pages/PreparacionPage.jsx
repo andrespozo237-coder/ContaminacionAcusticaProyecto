@@ -3,6 +3,22 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { reproducirTonoLateral } from '../lib/tonoAudifonos'
+import { IconoAltavoz, IconoAudifonoBoton, IconoAudifonoDiadema } from '../components/IconosAudifonos'
+
+const OPCIONES_AUDIFONO = [
+  {
+    id: 'diadema',
+    titulo: 'Diadema',
+    descripcion: 'Cubren la oreja (over-ear / on-ear)',
+    Icono: IconoAudifonoDiadema
+  },
+  {
+    id: 'boton',
+    titulo: 'Botón',
+    descripcion: 'Van dentro del oído (in-ear / earbuds)',
+    Icono: IconoAudifonoBoton
+  }
+]
 
 export default function PreparacionPage() {
   const { user, perfil } = useAuth()
@@ -17,6 +33,7 @@ export default function PreparacionPage() {
   const [ladoActualTono, setLadoActualTono] = useState(null)
   const [reproduciendoTono, setReproduciendoTono] = useState(false)
   const [mensajeAudio, setMensajeAudio] = useState('')
+  const [estadoMensajeAudio, setEstadoMensajeAudio] = useState('info') // info | ok | warn
 
   // Verificación de cámara local y respaldo seguro ante fallo de hardware (ACT-17)
   const [estadoCamara, setEstadoCamara] = useState('pendiente') // pendiente | lista | error
@@ -92,7 +109,8 @@ export default function PreparacionPage() {
     setReproduciendoTono(true)
     try {
       await reproducirTonoLateral(objetivo)
-      setMensajeAudio('Selecciona en qué oído escuchaste el tono.')
+      setEstadoMensajeAudio('info')
+      setMensajeAudio('¿En qué lado sonó? Haz clic en «Oído izquierdo» u «Oído derecho».')
     } catch {
       setError('No se pudo reproducir el tono de prueba en el navegador.')
     } finally {
@@ -103,21 +121,24 @@ export default function PreparacionPage() {
   function responderOido(ladoElegido) {
     setError('')
     if (!ladoActualTono) {
-      setMensajeAudio('Primero haz clic en Reproducir tono.')
+      setEstadoMensajeAudio('warn')
+      setMensajeAudio('Primero pulsa «1. Reproducir tono de prueba» para escuchar el sonido.')
       return
     }
     if (ladoElegido === ladoActualTono) {
       const nuevo = { ...oidosVerificados, [ladoElegido]: true }
       setOidosVerificados(nuevo)
       setLadoActualTono(null)
+      setEstadoMensajeAudio('ok')
       if (nuevo.izquierdo && nuevo.derecho) {
-        setMensajeAudio('Ambos oídos verificados correctamente.')
+        setMensajeAudio('¡Listo! Ambos oídos quedaron verificados correctamente (2/2).')
       } else {
-        setMensajeAudio('Correcto. Pulsa Reproducir tono una vez más para comprobar el otro oído.')
+        setMensajeAudio('¡Correcto! Ahora pulsa otra vez «Reproducir tono de prueba» para comprobar el otro oído.')
       }
     } else {
       setLadoActualTono(null)
-      setMensajeAudio('Ese tono sonó en el oído contrario. Revisa la posición L/R de tus audífonos y vuelve a probar.')
+      setEstadoMensajeAudio('warn')
+      setMensajeAudio('Ese sonido salió por el oído contrario. Revisa si tus audífonos están puestos al revés (L/R) y vuelve a reproducir.')
     }
   }
 
@@ -262,22 +283,29 @@ export default function PreparacionPage() {
           </label>
 
           <div>
-            <span className="kicker">Tipo de audífonos</span>
-            <div className="radio-row">
-              <button
-                type="button"
-                className={`radio-pill ${tipoAudifono === 'diadema' ? 'active' : ''}`}
-                onClick={() => setTipoAudifono('diadema')}
-              >
-                Diadema (over-ear / on-ear)
-              </button>
-              <button
-                type="button"
-                className={`radio-pill ${tipoAudifono === 'boton' ? 'active' : ''}`}
-                onClick={() => setTipoAudifono('boton')}
-              >
-                Botón (in-ear / earbuds)
-              </button>
+            <span className="kicker" id="titulo-tipo-audifono">Tipo de audífonos</span>
+            <div className="radio-row" role="radiogroup" aria-labelledby="titulo-tipo-audifono">
+              {OPCIONES_AUDIFONO.map(({ id, titulo, descripcion, Icono }) => {
+                const activo = tipoAudifono === id
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={activo}
+                    className={`radio-pill ${activo ? 'active' : ''}`}
+                    onClick={() => setTipoAudifono(id)}
+                  >
+                    <span className="radio-pill-icon">
+                      <Icono size={34} />
+                    </span>
+                    <span>
+                      <span className="radio-pill-title">{titulo}</span>
+                      <span className="radio-pill-desc">{descripcion}</span>
+                    </span>
+                  </button>
+                )
+              })}
             </div>
           </div>
 
@@ -285,37 +313,51 @@ export default function PreparacionPage() {
             <span className="kicker">Verificación de audífonos por oído</span>
             <div className="ear-box">
               <div className="ear-box-head">
-                <span>Escucha el tono lateral y selecciona el oído:</span>
+                <span>Prueba de sonido estéreo (L / R)</span>
                 <span className={`badge ${audifonosListos ? 'badge-ok' : ''}`}>
                   Verificado {conteoOidos}/2
                 </span>
               </div>
-              <div className="actions">
+              <p className="ear-box-help">
+                <strong>Paso 1:</strong> Pulsa el botón de reproducir (sonará un pitido en un solo lado).{' '}
+                <strong>Paso 2:</strong> Indica si lo escuchaste en el oído izquierdo o derecho y repite para el otro lado.
+              </p>
+
+              <button
+                type="button"
+                className={`btn btn-audio btn-sm btn-block ${reproduciendoTono ? 'is-playing' : ''}`}
+                onClick={probarTonoLateral}
+                disabled={reproduciendoTono}
+              >
+                <IconoAltavoz size={16} />
+                <span>
+                  {reproduciendoTono
+                    ? 'Sonando tono de prueba...'
+                    : audifonosListos
+                      ? 'Volver a reproducir tono de prueba'
+                      : '1. Reproducir tono de prueba'}
+                </span>
+              </button>
+
+              <div className={`ear-choices ${ladoActualTono ? 'awaiting' : ''}`}>
                 <button
                   type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={probarTonoLateral}
-                  disabled={reproduciendoTono}
-                >
-                  {reproduciendoTono ? 'Sonando...' : 'Reproducir tono'}
-                </button>
-                <button
-                  type="button"
-                  className={`btn btn-sm ${oidosVerificados.izquierdo ? 'btn-primary' : 'btn-outline'}`}
+                  className={`btn btn-sm ${oidosVerificados.izquierdo ? 'btn-ear-ok' : 'btn-outline'}`}
                   onClick={() => responderOido('izquierdo')}
                 >
-                  Oído izquierdo {oidosVerificados.izquierdo ? '✓' : ''}
+                  {oidosVerificados.izquierdo ? 'Oído izquierdo ✓' : '2. Oído izquierdo'}
                 </button>
                 <button
                   type="button"
-                  className={`btn btn-sm ${oidosVerificados.derecho ? 'btn-primary' : 'btn-outline'}`}
+                  className={`btn btn-sm ${oidosVerificados.derecho ? 'btn-ear-ok' : 'btn-outline'}`}
                   onClick={() => responderOido('derecho')}
                 >
-                  Oído derecho {oidosVerificados.derecho ? '✓' : ''}
+                  {oidosVerificados.derecho ? 'Oído derecho ✓' : '2. Oído derecho'}
                 </button>
               </div>
+
               {mensajeAudio && (
-                <p style={{ margin: '8px 0 0', fontSize: '0.78rem', color: 'var(--muted)' }}>
+                <p className={`ear-feedback ear-feedback-${estadoMensajeAudio}`}>
                   {mensajeAudio}
                 </p>
               )}

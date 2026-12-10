@@ -8,13 +8,12 @@ export default function Layout({ children }) {
 
   const path = location.pathname
   const esRutaAdmin = path.startsWith('/admin')
-  const esLoginAdmin = path === '/admin/login'
   const esLoginEstudiante = path === '/login'
   const esPrivacidad = path === '/privacidad'
 
   async function manejarSalida() {
     await cerrarSesion()
-    navigate(esRutaAdmin ? '/admin/login' : '/login', { replace: true })
+    navigate('/login', { replace: true })
   }
 
   function dispararActualizacionAdmin() {
@@ -31,7 +30,7 @@ export default function Layout({ children }) {
     <>
       <header className="topbar">
         <div className="topbar-left">
-          {user && esRutaAdmin && !esLoginAdmin && (
+          {user && esRutaAdmin && (
             <button
               type="button"
               className="hamburger-btn"
@@ -65,20 +64,8 @@ export default function Layout({ children }) {
         </div>
 
         <div className="topbar-right">
-          {/* En /login (sin sesión activa): enlace exclusivo a Panel Admin en nueva pestaña */}
-          {!user && esLoginEstudiante && (
-            <a
-              href="/admin/login"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-ghost"
-            >
-              Panel Admin ↗
-            </a>
-          )}
-
-          {/* En /admin/login o /privacidad (sin sesión): botón para regresar al inicio */}
-          {(esLoginAdmin || (esPrivacidad && !user)) && (
+          {/* En /privacidad (sin sesión): botón para regresar al inicio */}
+          {esPrivacidad && !user && (
             <button
               type="button"
               className="btn btn-ghost"
@@ -89,7 +76,7 @@ export default function Layout({ children }) {
           )}
 
           {/* En /admin (autenticado): Actualizar + Cerrar sesión (sin botón de volver a la prueba) */}
-          {user && esRutaAdmin && !esLoginAdmin && (
+          {user && esRutaAdmin && (
             <>
               <button type="button" className="btn btn-ghost" onClick={dispararActualizacionAdmin}>
                 Actualizar
