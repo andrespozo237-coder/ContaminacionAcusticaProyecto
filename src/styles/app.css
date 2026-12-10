@@ -800,54 +800,23 @@ h2 {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  margin-bottom: 6px;
+  margin-bottom: 12px;
   font-size: 0.92rem;
   font-weight: 600;
 }
 
-.ear-box-help {
-  margin: 0 0 12px;
-  font-size: 0.82rem;
-  line-height: 1.45;
+.ear-hint {
+  margin: 10px 0 0;
+  font-size: 0.78rem;
   color: var(--muted);
 }
 
-.ear-box-help strong {
-  color: var(--text);
-}
-
-.ear-choices {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin-top: 10px;
-}
-
-.ear-choices.awaiting .btn-outline {
-  border-color: var(--accent-bronze);
-  background: var(--surface-alt);
-}
-
-.ear-feedback {
-  margin: 10px 0 0;
-  padding: 8px 11px;
-  border-radius: 3px;
-  font-size: 0.8rem;
-  line-height: 1.4;
-  border: 1px solid var(--border);
-  background: var(--surface-alt);
-  color: var(--text);
-}
-
-.ear-feedback-ok {
-  background: var(--ok-bg);
-  border-color: var(--ok-border);
+.ear-hint.is-ok {
   color: var(--ok-text);
+  font-weight: 500;
 }
 
-.ear-feedback-warn {
-  background: var(--warn-bg);
-  border-color: var(--warn-border);
+.ear-hint.is-warn {
   color: var(--warn-text);
 }
 
@@ -1678,8 +1647,7 @@ h2 {
 }
 
 @media (max-width: 520px) {
-  .radio-row,
-  .ear-choices {
+  .radio-row {
     grid-template-columns: 1fr;
   }
 }

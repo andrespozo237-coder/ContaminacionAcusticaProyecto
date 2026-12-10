@@ -110,7 +110,7 @@ export default function PreparacionPage() {
     try {
       await reproducirTonoLateral(objetivo)
       setEstadoMensajeAudio('info')
-      setMensajeAudio('¿En qué lado sonó? Haz clic en «Oído izquierdo» u «Oído derecho».')
+      setMensajeAudio('Selecciona en qué oído escuchaste el sonido.')
     } catch {
       setError('No se pudo reproducir el tono de prueba en el navegador.')
     } finally {
@@ -122,7 +122,7 @@ export default function PreparacionPage() {
     setError('')
     if (!ladoActualTono) {
       setEstadoMensajeAudio('warn')
-      setMensajeAudio('Primero pulsa «1. Reproducir tono de prueba» para escuchar el sonido.')
+      setMensajeAudio('Primero haz clic en Reproducir tono.')
       return
     }
     if (ladoElegido === ladoActualTono) {
@@ -131,14 +131,14 @@ export default function PreparacionPage() {
       setLadoActualTono(null)
       setEstadoMensajeAudio('ok')
       if (nuevo.izquierdo && nuevo.derecho) {
-        setMensajeAudio('¡Listo! Ambos oídos quedaron verificados correctamente (2/2).')
+        setMensajeAudio('Ambos oídos verificados correctamente.')
       } else {
-        setMensajeAudio('¡Correcto! Ahora pulsa otra vez «Reproducir tono de prueba» para comprobar el otro oído.')
+        setMensajeAudio('Correcto. Pulsa Reproducir tono una vez más para comprobar el otro oído.')
       }
     } else {
       setLadoActualTono(null)
       setEstadoMensajeAudio('warn')
-      setMensajeAudio('Ese sonido salió por el oído contrario. Revisa si tus audífonos están puestos al revés (L/R) y vuelve a reproducir.')
+      setMensajeAudio('Ese tono sonó en el oído contrario. Revisa la posición L/R de tus audífonos y vuelve a probar.')
     }
   }
 
@@ -313,54 +313,39 @@ export default function PreparacionPage() {
             <span className="kicker">Verificación de audífonos por oído</span>
             <div className="ear-box">
               <div className="ear-box-head">
-                <span>Prueba de sonido estéreo (L / R)</span>
+                <span>Escucha el tono lateral y selecciona el oído:</span>
                 <span className={`badge ${audifonosListos ? 'badge-ok' : ''}`}>
                   Verificado {conteoOidos}/2
                 </span>
               </div>
-              <p className="ear-box-help">
-                <strong>Paso 1:</strong> Pulsa el botón de reproducir (sonará un pitido en un solo lado).{' '}
-                <strong>Paso 2:</strong> Indica si lo escuchaste en el oído izquierdo o derecho y repite para el otro lado.
-              </p>
-
-              <button
-                type="button"
-                className={`btn btn-audio btn-sm btn-block ${reproduciendoTono ? 'is-playing' : ''}`}
-                onClick={probarTonoLateral}
-                disabled={reproduciendoTono}
-              >
-                <IconoAltavoz size={16} />
-                <span>
-                  {reproduciendoTono
-                    ? 'Sonando tono de prueba...'
-                    : audifonosListos
-                      ? 'Volver a reproducir tono de prueba'
-                      : '1. Reproducir tono de prueba'}
-                </span>
-              </button>
-
-              <div className={`ear-choices ${ladoActualTono ? 'awaiting' : ''}`}>
+              <div className="actions">
+                <button
+                  type="button"
+                  className={`btn btn-audio btn-sm ${reproduciendoTono ? 'is-playing' : ''}`}
+                  onClick={probarTonoLateral}
+                  disabled={reproduciendoTono}
+                >
+                  <IconoAltavoz size={15} />
+                  <span>{reproduciendoTono ? 'Sonando...' : 'Reproducir tono'}</span>
+                </button>
                 <button
                   type="button"
                   className={`btn btn-sm ${oidosVerificados.izquierdo ? 'btn-ear-ok' : 'btn-outline'}`}
                   onClick={() => responderOido('izquierdo')}
                 >
-                  {oidosVerificados.izquierdo ? 'Oído izquierdo ✓' : '2. Oído izquierdo'}
+                  Oído izquierdo {oidosVerificados.izquierdo ? '✓' : ''}
                 </button>
                 <button
                   type="button"
                   className={`btn btn-sm ${oidosVerificados.derecho ? 'btn-ear-ok' : 'btn-outline'}`}
                   onClick={() => responderOido('derecho')}
                 >
-                  {oidosVerificados.derecho ? 'Oído derecho ✓' : '2. Oído derecho'}
+                  Oído derecho {oidosVerificados.derecho ? '✓' : ''}
                 </button>
               </div>
-
-              {mensajeAudio && (
-                <p className={`ear-feedback ear-feedback-${estadoMensajeAudio}`}>
-                  {mensajeAudio}
-                </p>
-              )}
+              <p className={`ear-hint ${mensajeAudio ? `is-${estadoMensajeAudio}` : ''}`}>
+                {mensajeAudio || 'Selecciona en qué oído escuchaste el sonido.'}
+              </p>
             </div>
           </div>
         </div>
