@@ -1,5 +1,31 @@
 // Motor de audio local con Web Audio API: bucle continuo con ganancia fija y detección de picos por FFT + RMS dBFS (sin micrófono)
 
+const audioArrayBufferCache = new Map()
+
+/**
+ * Precarga en memoria (y caché HTTP) el ArrayBuffer del MP3 sin requerir AudioContext previo.
+ */
+export function precargarAudio(tipoEscenario) {
+  const clave = tipoEscenario === 'ruido' ? 'ruido' : 'calma'
+  if (audioArrayBufferCache.has(clave)) {
+    return audioArrayBufferCache.get(clave)
+  }
+  const ruta = clave === 'ruido' ? '/audio/ruido.mp3' : '/audio/calma.mp3'
+  const promesa = fetch(ruta)
+    .then((resp) => {
+      if (!resp.ok) {
+        throw new Error(`No se pudo cargar la pista de audio: ${ruta}`)
+      }
+      return resp.arrayBuffer()
+    })
+    .catch((err) => {
+      audioArrayBufferCache.delete(clave)
+      throw err
+    })
+  audioArrayBufferCache.set(clave, promesa)
+  return promesa
+}
+
 export class AudioEngine {
   constructor() {
     this.ctx = null
@@ -18,19 +44,13 @@ export class AudioEngine {
   async iniciar(tipoEscenario, onUpdate) {
     this.detener()
 
-    const ruta = tipoEscenario === 'ruido' ? '/audio/ruido.mp3' : '/audio/calma.mp3'
     const AudioCtx = window.AudioContext || window.webkitAudioContext
     this.ctx = new AudioCtx()
-    if (this.ctx.state === 'suspended') {
-      await this.ctx.resume()
-    }
+    const resumePromesa = this.ctx.state === 'suspended' ? this.ctx.resume() : Promise.resolve()
 
-    const resp = await fetch(ruta)
-    if (!resp.ok) {
-      throw new Error(`No se pudo cargar la pista de audio: ${ruta}`)
-    }
-    const arrayBuffer = await resp.arrayBuffer()
-    const audioBuffer = await this.ctx.decodeAudioData(arrayBuffer)
+    const [rawBuffer] = await Promise.all([precargarAudio(tipoEscenario), resumePromesa])
+    // Copiamos el ArrayBuffer porque decodeAudioData desvincula (detaches) el buffer entregado
+    const audioBuffer = await this.ctx.decodeAudioData(rawBuffer.slice(0))
 
     this.source = this.ctx.createBufferSource()
     this.source.buffer = audioBuffer

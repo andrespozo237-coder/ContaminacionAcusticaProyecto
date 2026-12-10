@@ -2,9 +2,39 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
-import { AudioEngine } from '../lib/audioEngine'
-import { VisionEngine } from '../lib/visionEngine'
+import { AudioEngine, precargarAudio } from '../lib/audioEngine'
+import { VisionEngine, precargarVision } from '../lib/visionEngine'
 import { parsearEnteroSeguro } from '../lib/validacionPerfil'
+
+function esperar(ms) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms))
+}
+
+function leerPendientesStorage(escenarioId) {
+  try {
+    const bruto = sessionStorage.getItem(`pendientes_${escenarioId}`)
+    if (!bruto) return []
+    const lista = JSON.parse(bruto)
+    return Array.isArray(lista) ? lista : []
+  } catch {
+    return []
+  }
+}
+
+function guardarPendientesStorage(escenarioId, mapaPendientes) {
+  try {
+    if (mapaPendientes.size === 0) {
+      sessionStorage.removeItem(`pendientes_${escenarioId}`)
+    } else {
+      sessionStorage.setItem(
+        `pendientes_${escenarioId}`,
+        JSON.stringify(Array.from(mapaPendientes.values()))
+      )
+    }
+  } catch {
+    // sessionStorage lleno o restringido
+  }
+}
 
 export default function EscenarioPage() {
   const { pos } = useParams()
@@ -28,16 +58,20 @@ export default function EscenarioPage() {
   const [enviandoRespuesta, setEnviandoRespuesta] = useState(false)
   const [cambiosPestana, setCambiosPestana] = useState(0)
 
-  const [fftInfo, setFftInfo] = useState({ energiaPct: 0, picosRuido: 0, esPico: false })
+  // Solo guardamos en estado React el conteo de picos; el ancho de la barra FFT se mueve directo por DOM ref (0 re-renders/150ms)
+  const [picosRuido, setPicosRuido] = useState(0)
   const [visionInfo, setVisionInfo] = useState({
-    estado: 'En espera',
-    etiqueta: '—',
+    estado: 'Pendiente',
+    etiqueta: 'Sin iniciar',
     porcentajeAtencion: null,
     totalDistracciones: 0,
     camaraActiva: false
   })
 
   const videoRef = useRef(null)
+  const fftBarRef = useRef(null)
+  const picosRuidoRef = useRef(0)
+  const visionSnapshotRef = useRef(null)
   const audioRef = useRef(null)
   const visionRef = useRef(null)
   const inicioLecturaRef = useRef(null)
@@ -45,6 +79,39 @@ export default function EscenarioPage() {
   const inicioPreguntaRef = useRef(null)
   const cambiosPestanaRef = useRef(0)
   const ultimoCambioTsRef = useRef(0)
+
+  // Cola de guardado optimista con respaldo en sessionStorage para preguntas 1..10
+  const colaRespuestasRef = useRef(new Map())
+  const respuestasPendientesRef = useRef(new Map())
+
+  async function insertarRespuestaConReintento(payload, intentos = 3) {
+    let ultimoError = null
+    for (let i = 0; i < intentos; i += 1) {
+      const { error: errIns } = await supabase.from('respuestas').insert(payload)
+      if (!errIns || errIns.code === '23505') {
+        respuestasPendientesRef.current.delete(payload.orden)
+        guardarPendientesStorage(payload.escenario_id, respuestasPendientesRef.current)
+        return
+      }
+      ultimoError = errIns
+      if (i < intentos - 1) {
+        await esperar(400 * (i + 1))
+      }
+    }
+    throw ultimoError
+  }
+
+  function encolarRespuesta(payload) {
+    respuestasPendientesRef.current.set(payload.orden, payload)
+    guardarPendientesStorage(payload.escenario_id, respuestasPendientesRef.current)
+    const promesa = insertarRespuestaConReintento(payload)
+      .catch((err) => err)
+      .finally(() => {
+        colaRespuestasRef.current.delete(payload.orden)
+      })
+    colaRespuestasRef.current.set(payload.orden, promesa)
+    return promesa
+  }
 
   useEffect(() => {
     if (!posValida) {
@@ -57,66 +124,75 @@ export default function EscenarioPage() {
     setFase('espera')
     setIndicePregunta(0)
     setOpcionSeleccionada(null)
+    setPicosRuido(0)
+    picosRuidoRef.current = 0
+    visionSnapshotRef.current = null
     tiempoLecturaMsRef.current = null
     cambiosPestanaRef.current = 0
     setCambiosPestana(0)
+    colaRespuestasRef.current.clear()
+    respuestasPendientesRef.current.clear()
 
     async function cargarDatos() {
       try {
-        const { data: ses, error: errSes } = await supabase
-          .from('sesiones')
-          .select('id, etapa, completada, tipo_audifono')
-          .eq('usuario_id', user.id)
-          .eq('completada', false)
-          .maybeSingle()
+        // 1 solo viaje a Supabase mediante RPC obtener_escenario_activo (respeta RLS)
+        const { data: payload, error: errRpc } = await supabase.rpc('obtener_escenario_activo', {
+          p_posicion: posicion
+        })
 
-        if (errSes) throw errSes
-        if (!ses) {
+        if (errRpc) throw errRpc
+        if (!activo) return
+
+        if (!payload || payload.estado === 'sin_sesion' || payload.estado === 'sin_escenario') {
           navigate('/preparacion', { replace: true })
           return
         }
 
-        if (ses.etapa !== etapaEsperada) {
-          if (ses.etapa === 'verificacion') navigate('/preparacion', { replace: true })
-          else if (ses.etapa === 'escenario1') navigate('/escenario/1', { replace: true })
-          else if (ses.etapa === 'pausa') navigate('/pausa', { replace: true })
-          else if (ses.etapa === 'escenario2') navigate('/escenario/2', { replace: true })
+        if (payload.estado === 'otra_etapa') {
+          const et = payload.etapa
+          if (et === 'verificacion') navigate('/preparacion', { replace: true })
+          else if (et === 'escenario1') navigate('/escenario/1', { replace: true })
+          else if (et === 'pausa') navigate('/pausa', { replace: true })
+          else if (et === 'escenario2') navigate('/escenario/2', { replace: true })
           else navigate('/cierre', { replace: true })
           return
         }
 
-        const { data: esc, error: errEsc } = await supabase
-          .from('escenarios')
-          .select('id, tipo, texto_id, posicion, tiempo_lectura_ms, cambios_pestana')
-          .eq('sesion_id', ses.id)
-          .eq('posicion', posicion)
-          .single()
-        if (errEsc) throw errEsc
+        const ses = payload.sesion
+        const esc = payload.escenario
+        const txt = payload.texto
+        const pregs = Array.isArray(payload.preguntas) ? payload.preguntas : []
+        const resps = Array.isArray(payload.respuestas) ? payload.respuestas : []
 
-        const [{ data: txt, error: errTxt }, { data: pregs, error: errPregs }, { data: resps, error: errResps }] =
-          await Promise.all([
-            supabase.from('textos').select('id, titulo, contenido, num_palabras').eq('id', esc.texto_id).single(),
-            supabase
-              .from('preguntas')
-              .select('id, orden, enunciado, opciones')
-              .eq('texto_id', esc.texto_id)
-              .order('orden', { ascending: true }),
-            supabase
-              .from('respuestas')
-              .select('orden')
-              .eq('escenario_id', esc.id)
-              .order('orden', { ascending: true })
-          ])
+        // Precarga inmediata del audio de este escenario y de MediaPipe mientras se muestra la pantalla de espera
+        precargarAudio(esc.tipo).catch(() => {})
+        if (sessionStorage.getItem('modo_sin_camara') !== '1') {
+          precargarVision()
+        }
 
-        if (errTxt) throw errTxt
-        if (errPregs) throw errPregs
-        if (errResps) throw errResps
+        // Reintentar respuestas locales pendientes si el usuario recargó en medio del cuestionario
+        const contestadas = new Set(resps.map((r) => r.orden))
+        const pendientesPrevias = leerPendientesStorage(esc.id).filter(
+          (p) => p && p.escenario_id === esc.id && !contestadas.has(p.orden)
+        )
+        if (pendientesPrevias.length > 0) {
+          for (const p of pendientesPrevias) {
+            try {
+              await insertarRespuestaConReintento(p, 2)
+              contestadas.add(p.orden)
+            } catch {
+              respuestasPendientesRef.current.set(p.orden, p)
+            }
+          }
+          guardarPendientesStorage(esc.id, respuestasPendientesRef.current)
+        }
+
         if (!activo) return
 
         setSesion(ses)
         setEscenario(esc)
         setTexto(txt)
-        setPreguntas(pregs || [])
+        setPreguntas(pregs)
 
         const guardadoCambios = parsearEnteroSeguro(
           sessionStorage.getItem(`cambios_${esc.id}`),
@@ -132,9 +208,8 @@ export default function EscenarioPage() {
         if (esc.tiempo_lectura_ms !== null) {
           tiempoLecturaMsRef.current = esc.tiempo_lectura_ms
         }
-        const contestadas = new Set((resps || []).map((r) => r.orden))
-        const primeraPendiente = (pregs || []).findIndex((p) => !contestadas.has(p.orden))
-        setIndicePregunta(primeraPendiente === -1 ? (pregs || []).length : primeraPendiente)
+        const primeraPendiente = pregs.findIndex((p) => !contestadas.has(p.orden))
+        setIndicePregunta(primeraPendiente === -1 ? pregs.length : primeraPendiente)
       } catch (err) {
         if (activo) setError(err.message || 'No se pudo cargar el escenario.')
       } finally {
@@ -197,51 +272,70 @@ export default function EscenarioPage() {
 
     setFase('iniciando')
     try {
-      // 1. Cámara local + MediaPipe + Modelo ML con respaldo seguro si no hay cámara disponible
       const modoSinCamara = sessionStorage.getItem('modo_sin_camara') === '1'
-      if (!modoSinCamara && videoRef.current) {
-        try {
-          setVisionInfo((prev) => ({ ...prev, estado: 'Iniciando cámara local...' }))
-          const vision = new VisionEngine()
-          visionRef.current = vision
-          await vision.iniciar(videoRef.current, (sample) => {
-            setVisionInfo({
-              estado: sample.rostroDetectado ? 'Cámara activa' : 'Sin rostro visible',
-              etiqueta: sample.etiqueta,
-              porcentajeAtencion: sample.porcentajeAtencion,
-              totalDistracciones: sample.totalDistracciones,
-              camaraActiva: true
-            })
-          })
-        } catch {
-          if (visionRef.current) {
-            visionRef.current.detener()
-            visionRef.current = null
-          }
-          setVisionInfo({
-            estado: 'Modo respaldo sin cámara',
-            etiqueta: 'Sin cámara',
-            porcentajeAtencion: null,
-            totalDistracciones: 0,
-            camaraActiva: false
-          })
+
+      // 1. Iniciar audio primero dentro del gesto de clic (crea/desbloquea AudioContext de inmediato)
+      const audio = new AudioEngine()
+      audioRef.current = audio
+      const promesaAudio = audio.iniciar(escenario.tipo, (info) => {
+        if (fftBarRef.current) {
+          fftBarRef.current.style.width = `${info.energiaPct}%`
         }
-      } else {
-        setVisionInfo({
+        if (info.picosRuido !== picosRuidoRef.current) {
+          picosRuidoRef.current = info.picosRuido
+          setPicosRuido(info.picosRuido)
+        }
+      })
+
+      // 2. En paralelo, iniciar cámara local + MediaPipe + Modelo ML con respaldo seguro
+      const promesaVision = (async () => {
+        if (!modoSinCamara && videoRef.current) {
+          try {
+            setVisionInfo((prev) => ({ ...prev, estado: 'Iniciando cámara local...' }))
+            const vision = new VisionEngine()
+            visionRef.current = vision
+            await vision.iniciar(videoRef.current, (sample) => {
+              const siguiente = {
+                estado: sample.rostroDetectado ? 'Cámara activa' : 'Sin rostro visible',
+                etiqueta: sample.etiqueta,
+                porcentajeAtencion: sample.porcentajeAtencion,
+                totalDistracciones: sample.totalDistracciones,
+                camaraActiva: true
+              }
+              const prev = visionSnapshotRef.current
+              if (
+                !prev ||
+                prev.estado !== siguiente.estado ||
+                prev.etiqueta !== siguiente.etiqueta ||
+                prev.porcentajeAtencion !== siguiente.porcentajeAtencion ||
+                prev.totalDistracciones !== siguiente.totalDistracciones ||
+                prev.camaraActiva !== siguiente.camaraActiva
+              ) {
+                visionSnapshotRef.current = siguiente
+                setVisionInfo(siguiente)
+              }
+            })
+            return
+          } catch {
+            if (visionRef.current) {
+              visionRef.current.detener()
+              visionRef.current = null
+            }
+          }
+        }
+        const respaldo = {
           estado: 'Modo respaldo sin cámara',
           etiqueta: 'Sin cámara',
           porcentajeAtencion: null,
           totalDistracciones: 0,
           camaraActiva: false
-        })
-      }
+        }
+        visionSnapshotRef.current = respaldo
+        setVisionInfo(respaldo)
+      })()
 
-      // 2. Audio local en bucle con Web Audio API + análisis FFT
-      const audio = new AudioEngine()
-      audioRef.current = audio
-      await audio.iniciar(escenario.tipo, (info) => {
-        setFftInfo(info)
-      })
+      // Arranque simultáneo de audio y visión
+      await Promise.all([promesaAudio, promesaVision])
 
       if (tiempoLecturaMsRef.current !== null) {
         inicioPreguntaRef.current = performance.now()
@@ -257,21 +351,24 @@ export default function EscenarioPage() {
     }
   }
 
-  async function terminarLectura() {
+  function terminarLectura() {
     const transcurrido = Math.round(performance.now() - (inicioLecturaRef.current || performance.now()))
     const lecturaMs = Math.max(0, Math.min(1800000, transcurrido))
     tiempoLecturaMsRef.current = lecturaMs
 
-    await supabase
+    // Avance inmediato a la pregunta 1 (0 ms); el guardado se consolida también en finalizarEscenario()
+    inicioPreguntaRef.current = performance.now()
+    setFase('preguntas')
+
+    supabase
       .from('escenarios')
       .update({
         tiempo_lectura_ms: lecturaMs,
         cambios_pestana: cambiosPestanaRef.current
       })
       .eq('id', escenario.id)
-
-    inicioPreguntaRef.current = performance.now()
-    setFase('preguntas')
+      .then(() => {})
+      .catch(() => {})
   }
 
   async function guardarRespuesta() {
@@ -291,32 +388,51 @@ export default function EscenarioPage() {
     }
 
     setError('')
-    setEnviandoRespuesta(true)
-
     const transcurrido = Math.round(performance.now() - (inicioPreguntaRef.current || performance.now()))
     const tiempoMs = Math.max(1, Math.min(1800000, transcurrido))
 
+    const payload = {
+      escenario_id: escenario.id,
+      orden: preguntaActual.orden,
+      opcion_elegida: opcionSeleccionada,
+      tiempo_ms: tiempoMs
+    }
+
+    const esUltimaPregunta = indicePregunta + 1 >= preguntas.length
+
+    if (!esUltimaPregunta) {
+      // Avance optimista instantáneo (0 ms) con envío en segundo plano + reintento automático
+      encolarRespuesta(payload)
+      setIndicePregunta((idx) => idx + 1)
+      setOpcionSeleccionada(null)
+      inicioPreguntaRef.current = performance.now()
+      return
+    }
+
+    // Última pregunta: confirmar toda la cola pendiente antes de finalizar y cambiar de etapa
+    setEnviandoRespuesta(true)
     try {
-      const { error: errIns } = await supabase.from('respuestas').insert({
-        escenario_id: escenario.id,
-        orden: preguntaActual.orden,
-        opcion_elegida: opcionSeleccionada,
-        tiempo_ms: tiempoMs
-      })
-
-      if (errIns && errIns.code !== '23505') {
-        throw errIns
+      if (!respuestasPendientesRef.current.has(payload.orden)) {
+        encolarRespuesta(payload)
       }
 
-      if (indicePregunta + 1 < preguntas.length) {
-        setIndicePregunta((idx) => idx + 1)
-        setOpcionSeleccionada(null)
-        inicioPreguntaRef.current = performance.now()
-      } else {
-        await finalizarEscenario()
+      if (colaRespuestasRef.current.size > 0) {
+        await Promise.allSettled(Array.from(colaRespuestasRef.current.values()))
       }
+
+      // Si alguna respuesta falló en segundo plano por microcorte de red, reintentar ahora en lote
+      if (respuestasPendientesRef.current.size > 0) {
+        const faltantes = Array.from(respuestasPendientesRef.current.values())
+        await Promise.all(faltantes.map((item) => insertarRespuestaConReintento(item, 2)))
+      }
+
+      await finalizarEscenario()
     } catch (err) {
-      setError(err.message || 'No se pudo guardar la respuesta.')
+      setFase('preguntas')
+      setError(
+        err?.message ||
+          'No se pudieron confirmar todas las respuestas por un problema de red. Verifica tu conexión y vuelve a pulsar Finalizar.'
+      )
     } finally {
       setEnviandoRespuesta(false)
     }
@@ -355,6 +471,7 @@ export default function EscenarioPage() {
     if (errEscUpd) throw errEscUpd
 
     sessionStorage.removeItem(`cambios_${escenario.id}`)
+    sessionStorage.removeItem(`pendientes_${escenario.id}`)
 
     const siguienteEtapa = posicion === 1 ? 'pausa' : 'completada'
     const { error: errSesUpd } = await supabase
@@ -401,9 +518,9 @@ export default function EscenarioPage() {
                 <span>
                   FFT{' '}
                   <span className="fft-bar-track">
-                    <span className="fft-bar-fill" style={{ width: `${fftInfo.energiaPct}%` }} />
+                    <span ref={fftBarRef} className="fft-bar-fill" style={{ width: '0%' }} />
                   </span>{' '}
-                  ({fftInfo.picosRuido})
+                  ({picosRuido})
                 </span>
                 {visionInfo.camaraActiva ? (
                   <span className={`badge ${visionInfo.etiqueta === 'Atento' ? 'badge-ok' : 'badge-warn'}`}>

@@ -1,5 +1,3 @@
-import * as XLSX from 'xlsx'
-
 const REGEX_FORMULA_EXCEL = /^[=+\-@\t\r]/
 
 /**
@@ -54,7 +52,8 @@ function ajustarAnchos(hoja, filasJson) {
  * Construye el libro Excel (.xlsx) de 4 hojas con los datos experimentales y estadísticos.
  * Devuelve el objeto Workbook de SheetJS (útil también para verificación automatizada).
  */
-export function construirLibroExcel({ resumen, resultados = [], escenarios = [], respuestas = [], perfilesMap = {}, textosMap = {} }) {
+export async function construirLibroExcel({ resumen, resultados = [], escenarios = [], respuestas = [], perfilesMap = {}, textosMap = {} }) {
+  const XLSX = await import('xlsx')
   const wb = XLSX.utils.book_new()
 
   // ==================== HOJA 1: RESUMEN ESTADÍSTICO ====================
@@ -288,8 +287,9 @@ export function construirLibroExcel({ resumen, resultados = [], escenarios = [],
 /**
  * Genera y descarga en el navegador el archivo .xlsx de 4 hojas.
  */
-export function descargarExcelResultados(params) {
-  const wb = construirLibroExcel(params)
+export async function descargarExcelResultados(params) {
+  const XLSX = await import('xlsx')
+  const wb = await construirLibroExcel(params)
   const fecha = new Date().toISOString().slice(0, 10)
   XLSX.writeFile(wb, `resultados_ruido_atencion_${fecha}.xlsx`)
 }

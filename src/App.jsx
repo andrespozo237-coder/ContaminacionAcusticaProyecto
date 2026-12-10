@@ -1,14 +1,16 @@
+import { Suspense, lazy } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import Layout from './components/Layout'
 import LoginPage from './pages/LoginPage'
-import PerfilPage from './pages/PerfilPage'
-import PreparacionPage from './pages/PreparacionPage'
-import EscenarioPage from './pages/EscenarioPage'
-import PausaPage from './pages/PausaPage'
-import CierrePage from './pages/CierrePage'
-import PrivacidadPage from './pages/PrivacidadPage'
-import AdminPage from './pages/AdminPage'
+
+const PerfilPage = lazy(() => import('./pages/PerfilPage'))
+const PreparacionPage = lazy(() => import('./pages/PreparacionPage'))
+const EscenarioPage = lazy(() => import('./pages/EscenarioPage'))
+const PausaPage = lazy(() => import('./pages/PausaPage'))
+const CierrePage = lazy(() => import('./pages/CierrePage'))
+const PrivacidadPage = lazy(() => import('./pages/PrivacidadPage'))
+const AdminPage = lazy(() => import('./pages/AdminPage'))
 
 function PantallaCarga() {
   return (
@@ -58,66 +60,68 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <Layout>
-          <Routes>
-            <Route
-              path="/login"
-              element={
-                <RutaPublica>
-                  <LoginPage />
-                </RutaPublica>
-              }
-            />
-            <Route
-              path="/perfil"
-              element={
-                <RutaProtegida requierePerfil={false}>
-                  <PerfilPage />
-                </RutaProtegida>
-              }
-            />
-            <Route
-              path="/preparacion"
-              element={
-                <RutaProtegida>
-                  <PreparacionPage />
-                </RutaProtegida>
-              }
-            />
-            <Route
-              path="/escenario/:pos"
-              element={
-                <RutaProtegida>
-                  <EscenarioPage />
-                </RutaProtegida>
-              }
-            />
-            <Route
-              path="/pausa"
-              element={
-                <RutaProtegida>
-                  <PausaPage />
-                </RutaProtegida>
-              }
-            />
-            <Route
-              path="/cierre"
-              element={
-                <RutaProtegida>
-                  <CierrePage />
-                </RutaProtegida>
-              }
-            />
-            <Route path="/privacidad" element={<PrivacidadPage />} />
-            <Route
-              path="/admin"
-              element={
-                <RutaAdmin>
-                  <AdminPage />
-                </RutaAdmin>
-              }
-            />
-            <Route path="*" element={<Navigate to="/login" replace />} />
-          </Routes>
+          <Suspense fallback={<PantallaCarga />}>
+            <Routes>
+              <Route
+                path="/login"
+                element={
+                  <RutaPublica>
+                    <LoginPage />
+                  </RutaPublica>
+                }
+              />
+              <Route
+                path="/perfil"
+                element={
+                  <RutaProtegida requierePerfil={false}>
+                    <PerfilPage />
+                  </RutaProtegida>
+                }
+              />
+              <Route
+                path="/preparacion"
+                element={
+                  <RutaProtegida>
+                    <PreparacionPage />
+                  </RutaProtegida>
+                }
+              />
+              <Route
+                path="/escenario/:pos"
+                element={
+                  <RutaProtegida>
+                    <EscenarioPage />
+                  </RutaProtegida>
+                }
+              />
+              <Route
+                path="/pausa"
+                element={
+                  <RutaProtegida>
+                    <PausaPage />
+                  </RutaProtegida>
+                }
+              />
+              <Route
+                path="/cierre"
+                element={
+                  <RutaProtegida>
+                    <CierrePage />
+                  </RutaProtegida>
+                }
+              />
+              <Route path="/privacidad" element={<PrivacidadPage />} />
+              <Route
+                path="/admin"
+                element={
+                  <RutaAdmin>
+                    <AdminPage />
+                  </RutaAdmin>
+                }
+              />
+              <Route path="*" element={<Navigate to="/login" replace />} />
+            </Routes>
+          </Suspense>
         </Layout>
       </AuthProvider>
     </BrowserRouter>

@@ -52,6 +52,19 @@ export default function PausaPage() {
       setSesionId(data.id)
       const claveFin = `pausa_fin_${data.id}`
       setSegundos(calcularRestantesSeguros(claveFin, Date.now()))
+
+      // Aprovecha los 60 s de pausa para asegurar la precarga en caché del segundo escenario
+      import('../lib/audioEngine')
+        .then(({ precargarAudio }) => {
+          precargarAudio('ruido').catch(() => {})
+          precargarAudio('calma').catch(() => {})
+        })
+        .catch(() => {})
+      import('../lib/visionEngine')
+        .then(({ precargarVision }) => {
+          precargarVision()
+        })
+        .catch(() => {})
     }
     validarSesion()
     return () => {

@@ -12,27 +12,39 @@ async function obtenerFaceLandmarker() {
   if (landmarkerPromise) return landmarkerPromise
 
   landmarkerPromise = (async () => {
-    const vision = await FilesetResolver.forVisionTasks(WASM_URL)
     try {
-      return await FaceLandmarker.createFromOptions(vision, {
-        baseOptions: { modelAssetPath: MODEL_TASK_URL, delegate: 'GPU' },
-        runningMode: 'VIDEO',
-        numFaces: 2,
-        outputFaceBlendshapes: true,
-        outputFacialTransformationMatrixes: true
-      })
-    } catch {
-      return await FaceLandmarker.createFromOptions(vision, {
-        baseOptions: { modelAssetPath: MODEL_TASK_URL, delegate: 'CPU' },
-        runningMode: 'VIDEO',
-        numFaces: 2,
-        outputFaceBlendshapes: true,
-        outputFacialTransformationMatrixes: true
-      })
+      const vision = await FilesetResolver.forVisionTasks(WASM_URL)
+      try {
+        return await FaceLandmarker.createFromOptions(vision, {
+          baseOptions: { modelAssetPath: MODEL_TASK_URL, delegate: 'GPU' },
+          runningMode: 'VIDEO',
+          numFaces: 2,
+          outputFaceBlendshapes: true,
+          outputFacialTransformationMatrixes: true
+        })
+      } catch {
+        return await FaceLandmarker.createFromOptions(vision, {
+          baseOptions: { modelAssetPath: MODEL_TASK_URL, delegate: 'CPU' },
+          runningMode: 'VIDEO',
+          numFaces: 2,
+          outputFaceBlendshapes: true,
+          outputFacialTransformationMatrixes: true
+        })
+      }
+    } catch (err) {
+      landmarkerPromise = null
+      throw err
     }
   })()
 
   return landmarkerPromise
+}
+
+/**
+ * Precarga en segundo plano el modelo RandomForest local y el motor MediaPipe Face Landmarker.
+ */
+export function precargarVision() {
+  return Promise.all([cargarModeloAtencion(), obtenerFaceLandmarker()]).catch(() => {})
 }
 
 function clamp(v, min, max) {
@@ -188,17 +200,26 @@ export class VisionEngine {
     this.estabaDistraido = false
     this.distractionTimestamps = []
 
-    const [modelo, landmarker] = await Promise.all([
-      cargarModeloAtencion(),
-      obtenerFaceLandmarker()
-    ])
-    this.modelo = modelo
-    this.landmarker = landmarker
-
-    this.stream = await navigator.mediaDevices.getUserMedia({
-      video: { width: 320, height: 240, facingMode: 'user' },
-      audio: false
-    })
+    let streamLocal = null
+    try {
+      const [modelo, landmarker, stream] = await Promise.all([
+        cargarModeloAtencion(),
+        obtenerFaceLandmarker(),
+        navigator.mediaDevices.getUserMedia({
+          video: { width: 320, height: 240, facingMode: 'user' },
+          audio: false
+        })
+      ])
+      streamLocal = stream
+      this.modelo = modelo
+      this.landmarker = landmarker
+      this.stream = stream
+    } catch (err) {
+      if (streamLocal) {
+        for (const track of streamLocal.getTracks()) track.stop()
+      }
+      throw err
+    }
 
     this.videoEl.srcObject = this.stream
     this.videoEl.muted = true

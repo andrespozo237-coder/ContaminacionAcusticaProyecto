@@ -373,9 +373,8 @@ export default function AdminPage() {
   const [resultados, setResultados] = useState([])
   const [perfiles, setPerfiles] = useState([])
   const [sesionesRaw, setSesionesRaw] = useState([])
-  const [escenariosRaw, setEscenariosRaw] = useState([])
-  const [respuestasRaw, setRespuestasRaw] = useState([])
   const [textosMap, setTextosMap] = useState({})
+  const [exportandoExcel, setExportandoExcel] = useState(false)
 
   // Filtros de Registro de sesiones
   const [busquedaSesion, setBusquedaSesion] = useState('')
@@ -395,7 +394,7 @@ export default function AdminPage() {
     setCargando(true)
     setError('')
     try {
-      const [resQ, perfQ, sesQ, escQ, respQ, txtQ] = await Promise.all([
+      const [resQ, perfQ, sesQ, txtQ] = await Promise.all([
         supabase.from('resultados').select('*').order('creada_en', { ascending: false }),
         supabase
           .from('perfiles')
@@ -405,19 +404,12 @@ export default function AdminPage() {
           .from('sesiones')
           .select('id, usuario_id, tipo_audifono, etapa, completada, creada_en')
           .order('creada_en', { ascending: false }),
-        supabase.from('escenarios').select('*').order('posicion', { ascending: true }),
-        supabase
-          .from('respuestas')
-          .select('id, escenario_id, orden, opcion_elegida, es_correcta, tiempo_ms')
-          .order('orden', { ascending: true }),
         supabase.from('textos').select('id, titulo')
       ])
 
       if (resQ.error) throw resQ.error
       if (perfQ.error) throw perfQ.error
       if (sesQ.error) throw sesQ.error
-      if (escQ.error) throw escQ.error
-      if (respQ.error) throw respQ.error
 
       const mapaTxt = {}
       for (const t of txtQ.data || []) {
@@ -427,8 +419,6 @@ export default function AdminPage() {
       setResultados(resQ.data || [])
       setPerfiles(perfQ.data || [])
       setSesionesRaw(sesQ.data || [])
-      setEscenariosRaw(escQ.data || [])
-      setRespuestasRaw(respQ.data || [])
       setTextosMap(mapaTxt)
     } catch (err) {
       setError(err.message || 'No se pudieron consultar los datos administrativos.')
@@ -552,38 +542,60 @@ export default function AdminPage() {
     setMenuAbierto(false)
   }
 
-  function manejarExportacionExcel() {
-    const perfilesMap = Object.fromEntries(perfiles.map((p) => [p.id, p]))
-    const sesionesMap = Object.fromEntries(sesionesRaw.map((s) => [s.id, s]))
-    const escenariosEnriq = escenariosRaw.map((e) => {
-      const ses = sesionesMap[e.sesion_id] || {}
-      return {
-        ...e,
-        usuario_id: ses.usuario_id,
-        etapa_sesion: ses.etapa
-      }
-    })
-    const escMap = Object.fromEntries(escenariosEnriq.map((e) => [e.id, e]))
-    const respuestasEnriq = respuestasRaw.map((r) => {
-      const esc = escMap[r.escenario_id] || {}
-      const perf = perfilesMap[esc.usuario_id] || {}
-      return {
-        ...r,
-        sesion_id: esc.sesion_id || '',
-        participante: perf.nombre || '',
-        tipo_escenario: esc.tipo || '',
-        titulo_texto: textosMap[esc.texto_id] || ''
-      }
-    })
+  async function manejarExportacionExcel() {
+    if (exportandoExcel) return
+    setExportandoExcel(true)
+    setError('')
+    try {
+      const [escQ, respQ] = await Promise.all([
+        supabase.from('escenarios').select('*').order('posicion', { ascending: true }),
+        supabase
+          .from('respuestas')
+          .select('id, escenario_id, orden, opcion_elegida, es_correcta, tiempo_ms')
+          .order('orden', { ascending: true })
+      ])
+      if (escQ.error) throw escQ.error
+      if (respQ.error) throw respQ.error
 
-    descargarExcelResultados({
-      resumen,
-      resultados,
-      escenarios: escenariosEnriq,
-      respuestas: respuestasEnriq,
-      perfilesMap,
-      textosMap
-    })
+      const escenariosData = escQ.data || []
+      const respuestasData = respQ.data || []
+
+      const perfilesMap = Object.fromEntries(perfiles.map((p) => [p.id, p]))
+      const sesionesMap = Object.fromEntries(sesionesRaw.map((s) => [s.id, s]))
+      const escenariosEnriq = escenariosData.map((e) => {
+        const ses = sesionesMap[e.sesion_id] || {}
+        return {
+          ...e,
+          usuario_id: ses.usuario_id,
+          etapa_sesion: ses.etapa
+        }
+      })
+      const escMap = Object.fromEntries(escenariosEnriq.map((e) => [e.id, e]))
+      const respuestasEnriq = respuestasData.map((r) => {
+        const esc = escMap[r.escenario_id] || {}
+        const perf = perfilesMap[esc.usuario_id] || {}
+        return {
+          ...r,
+          sesion_id: esc.sesion_id || '',
+          participante: perf.nombre || '',
+          tipo_escenario: esc.tipo || '',
+          titulo_texto: textosMap[esc.texto_id] || ''
+        }
+      })
+
+      await descargarExcelResultados({
+        resumen,
+        resultados,
+        escenarios: escenariosEnriq,
+        respuestas: respuestasEnriq,
+        perfilesMap,
+        textosMap
+      })
+    } catch (err) {
+      setError(err.message || 'No se pudo generar el archivo Excel.')
+    } finally {
+      setExportandoExcel(false)
+    }
   }
 
   const difNota =
@@ -698,8 +710,13 @@ export default function AdminPage() {
                 <span className="kicker">Panel de administrador · Estadística inferencial y exportación</span>
                 <h1 style={{ marginBottom: 0 }}>Análisis comparativo: Calma vs. Ruido Urbano</h1>
               </div>
-              <button type="button" className="btn btn-primary" onClick={manejarExportacionExcel}>
-                Exportar Excel (.xlsx · 4 hojas)
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={manejarExportacionExcel}
+                disabled={exportandoExcel}
+              >
+                {exportandoExcel ? 'Generando Excel...' : 'Exportar Excel (.xlsx · 4 hojas)'}
               </button>
             </div>
 

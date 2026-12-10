@@ -76,8 +76,24 @@ export default function PreparacionPage() {
     }
     revisarSesiones()
 
+    // Precarga progresiva en segundo plano de MediaPipe, modelo ML y pistas MP3 mientras el alumno prepara la prueba
+    const timerPrefetch = window.setTimeout(() => {
+      import('../lib/audioEngine')
+        .then(({ precargarAudio }) => {
+          precargarAudio('ruido').catch(() => {})
+          precargarAudio('calma').catch(() => {})
+        })
+        .catch(() => {})
+      import('../lib/visionEngine')
+        .then(({ precargarVision }) => {
+          precargarVision()
+        })
+        .catch(() => {})
+    }, 700)
+
     return () => {
       activo = false
+      window.clearTimeout(timerPrefetch)
       detenerPreview()
     }
   }, [user.id, perfil?.rol, navigate])
