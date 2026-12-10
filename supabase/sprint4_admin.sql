@@ -29,6 +29,18 @@ begin
     nullif(split_part(coalesce(new.email, ''), '@', 1), ''),
     'Estudiante'
   );
+  v_nombre := btrim(regexp_replace(v_nombre, '\s+', ' ', 'g'));
+  -- Si Google/SSO institucional envía U+FFFD () o caracteres inválidos, usar alias seguro para obligar corrección en /perfil
+  if v_nombre = ''
+    or v_nombre ~ chr(65533)
+    or v_nombre ~ '[<>]'
+    or v_nombre ~ '^[=+\-@]'
+  then
+    v_nombre := coalesce(
+      nullif(regexp_replace(split_part(coalesce(new.email, ''), '@', 1), '[^A-Za-z0-9._-]', '', 'g'), ''),
+      'Estudiante'
+    );
+  end if;
   if char_length(v_nombre) < 3 then
     v_nombre := rpad(v_nombre, 3, '_');
   elsif char_length(v_nombre) > 60 then
@@ -36,16 +48,22 @@ begin
   end if;
 
   v_carrera := nullif(trim(new.raw_user_meta_data ->> 'carrera'), '');
-  if v_carrera is not null then
-    if char_length(v_carrera) < 3 then
-      v_carrera := null;
-    elsif char_length(v_carrera) > 100 then
-      v_carrera := left(v_carrera, 100);
-    end if;
+  if v_carrera is not null and v_carrera not in (
+    'Departamento de Ciencias de la Computación',
+    'Departamento de Ciencias Económicas, Administrativas y del Comercio',
+    'Departamento de Ciencias de la Energía y Mecánica',
+    'Departamento de Ciencias de la Tierra y la Construcción',
+    'Departamento de Ciencias de la Vida y de la Agricultura',
+    'Departamento de Ciencias Humanas y Sociales',
+    'Departamento de Eléctrica, Electrónica y Telecomunicaciones',
+    'Departamento de Ciencias Médicas',
+    'Departamento de Seguridad y Defensa'
+  ) then
+    v_carrera := null;
   end if;
 
   v_semestre_txt := nullif(trim(new.raw_user_meta_data ->> 'semestre'), '');
-  if v_semestre_txt ~ '^\d+$' and v_semestre_txt::int between 1 and 12 then
+  if v_semestre_txt ~ '^\d+$' and v_semestre_txt::int between 1 and 10 then
     v_semestre := v_semestre_txt::smallint;
   else
     v_semestre := null;

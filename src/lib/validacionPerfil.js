@@ -54,6 +54,13 @@ export function validarNombreCompleto(valor) {
   if (!limpio) {
     return { valido: false, valor: '', error: 'Ingresa tu nombre completo (nombre y apellido).' }
   }
+  if (limpio.includes('\uFFFD')) {
+    return {
+      valido: false,
+      valor: limpio,
+      error: 'El nombre contiene caracteres dañados () no reconocidos. Escríbelo manualmente (ej. con ñ o tildes).'
+    }
+  }
   if (REGEX_PREFIJO_FORMULA.test(limpio) || /[<>]/.test(limpio)) {
     return {
       valido: false,

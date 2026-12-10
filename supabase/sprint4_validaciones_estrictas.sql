@@ -14,6 +14,7 @@ alter table public.perfiles
   add constraint perfiles_nombre_higiene_check check (
     char_length(nombre) between 3 and 60
     and nombre = btrim(nombre)
+    and nombre !~ chr(65533)
     and nombre !~ '[<>]'
     and nombre !~ '^[=+\-@]'
     and nombre !~ '\s{2,}'
