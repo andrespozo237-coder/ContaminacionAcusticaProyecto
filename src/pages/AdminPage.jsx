@@ -446,6 +446,37 @@ export default function AdminPage() {
 
   const resumen = useMemo(() => calcularResumenEstadistico(resultados), [resultados])
 
+  const codigosParticipanteMap = useMemo(() => {
+    const participantes = perfiles
+      .filter((p) => p.rol !== 'admin')
+      .slice()
+      .sort((a, b) => {
+        const ta = new Date(a.creado_en || 0).getTime()
+        const tb = new Date(b.creado_en || 0).getTime()
+        if (ta !== tb) return ta - tb
+        return String(a.id).localeCompare(String(b.id))
+      })
+
+    const mapa = {}
+    let idx = 1
+    for (const p of participantes) {
+      mapa[p.id] = `P${String(idx).padStart(3, '0')}`
+      idx += 1
+    }
+    for (const s of sesionesRaw) {
+      if (s.usuario_id && !mapa[s.usuario_id]) {
+        mapa[s.usuario_id] = `P${String(idx).padStart(3, '0')}`
+        idx += 1
+      }
+    }
+    return mapa
+  }, [perfiles, sesionesRaw])
+
+  const sesionUsuarioMap = useMemo(
+    () => Object.fromEntries(sesionesRaw.map((s) => [s.id, s.usuario_id])),
+    [sesionesRaw]
+  )
+
   const carrerasUnicas = useMemo(() => {
     const setC = new Set()
     for (const r of resultados) {
@@ -504,12 +535,13 @@ export default function AdminPage() {
       }
       return {
         ...p,
+        codigoParticipante: codigosParticipanteMap[p.id] || '—',
         estadoPrueba,
         totalSesiones: lista.length,
         completadas: lista.filter((s) => s.completada).length
       }
     })
-  }, [perfiles, sesionesRaw])
+  }, [perfiles, sesionesRaw, codigosParticipanteMap])
 
   const validacionBusquedaUsuario = useMemo(
     () => validarBusquedaUsuario(busquedaUsuario),
@@ -560,24 +592,32 @@ export default function AdminPage() {
       const escenariosData = escQ.data || []
       const respuestasData = respQ.data || []
 
-      const perfilesMap = Object.fromEntries(perfiles.map((p) => [p.id, p]))
       const sesionesMap = Object.fromEntries(sesionesRaw.map((s) => [s.id, s]))
+      const resultadosAnon = resultados.map((r) => {
+        const uid = sesionUsuarioMap[r.sesion_id]
+        return {
+          ...r,
+          usuario_id: uid,
+          codigo_participante: codigosParticipanteMap[uid] || 'P000'
+        }
+      })
       const escenariosEnriq = escenariosData.map((e) => {
         const ses = sesionesMap[e.sesion_id] || {}
         return {
           ...e,
           usuario_id: ses.usuario_id,
+          codigo_participante: codigosParticipanteMap[ses.usuario_id] || 'P000',
           etapa_sesion: ses.etapa
         }
       })
       const escMap = Object.fromEntries(escenariosEnriq.map((e) => [e.id, e]))
       const respuestasEnriq = respuestasData.map((r) => {
         const esc = escMap[r.escenario_id] || {}
-        const perf = perfilesMap[esc.usuario_id] || {}
         return {
           ...r,
           sesion_id: esc.sesion_id || '',
-          participante: perf.nombre || '',
+          usuario_id: esc.usuario_id,
+          codigo_participante: esc.codigo_participante || 'P000',
           tipo_escenario: esc.tipo || '',
           titulo_texto: textosMap[esc.texto_id] || ''
         }
@@ -585,10 +625,10 @@ export default function AdminPage() {
 
       await descargarExcelResultados({
         resumen,
-        resultados,
+        resultados: resultadosAnon,
         escenarios: escenariosEnriq,
         respuestas: respuestasEnriq,
-        perfilesMap,
+        codigosMap: codigosParticipanteMap,
         textosMap
       })
     } catch (err) {
@@ -953,10 +993,15 @@ export default function AdminPage() {
                       </td>
                     </tr>
                   ) : (
-                    sesionesPaginadas.map((s) => (
+                    sesionesPaginadas.map((s) => {
+                      const cod = codigosParticipanteMap[sesionUsuarioMap[s.sesion_id]]
+                      return (
                       <tr key={s.sesion_id}>
                         <td>
-                          <strong>{s.nombre}</strong>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            {cod && <span className="badge">{cod}</span>}
+                            <strong>{s.nombre}</strong>
+                          </div>
                           {(s.carrera || s.semestre) && (
                             <div style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
                               {s.carrera || 'Sin departamento'}
@@ -983,7 +1028,8 @@ export default function AdminPage() {
                           {s.picos_ruido ?? 0} picos · {s.distracciones_ruido ?? 0} distr. ({s.distracciones_en_pico_ruido ?? 0} pico)
                         </td>
                       </tr>
-                    ))
+                      )
+                    })
                   )}
                 </tbody>
               </table>
@@ -1083,7 +1129,10 @@ export default function AdminPage() {
                     usuariosPaginados.map((u) => (
                       <tr key={u.id}>
                         <td>
-                          <strong>{u.nombre}</strong>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            {u.rol !== 'admin' && <span className="badge">{u.codigoParticipante}</span>}
+                            <strong>{u.nombre}</strong>
+                          </div>
                         </td>
                         <td className="mono-cell">{u.email || '—'}</td>
                         <td>

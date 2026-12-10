@@ -48,13 +48,44 @@ function ajustarAnchos(hoja, filasJson) {
   })
 }
 
+function construirCodigosFallback(resultados = [], escenarios = [], respuestas = []) {
+  const mapaPorSesion = {}
+  let contador = 1
+  const asignar = (sesionId) => {
+    if (!sesionId) return 'P000'
+    if (!mapaPorSesion[sesionId]) {
+      mapaPorSesion[sesionId] = `P${String(contador).padStart(3, '0')}`
+      contador += 1
+    }
+    return mapaPorSesion[sesionId]
+  }
+  for (const s of resultados) asignar(s.sesion_id)
+  for (const e of escenarios) asignar(e.sesion_id)
+  for (const r of respuestas) asignar(r.sesion_id)
+  return mapaPorSesion
+}
+
 /**
- * Construye el libro Excel (.xlsx) de 4 hojas con los datos experimentales y estadísticos.
+ * Construye el libro Excel (.xlsx) de 4 hojas con los datos experimentales y estadísticos pseudonimizados.
  * Devuelve el objeto Workbook de SheetJS (útil también para verificación automatizada).
  */
-export async function construirLibroExcel({ resumen, resultados = [], escenarios = [], respuestas = [], perfilesMap = {}, textosMap = {} }) {
+export async function construirLibroExcel({
+  resumen,
+  resultados = [],
+  escenarios = [],
+  respuestas = [],
+  codigosMap = {},
+  textosMap = {}
+}) {
   const XLSX = await import('xlsx')
   const wb = XLSX.utils.book_new()
+  const codigosFallback = construirCodigosFallback(resultados, escenarios, respuestas)
+
+  const obtenerCodigo = (item) =>
+    item?.codigo_participante ||
+    (item?.usuario_id ? codigosMap[item.usuario_id] : '') ||
+    (item?.sesion_id ? codigosFallback[item.sesion_id] : '') ||
+    'P000'
 
   // ==================== HOJA 1: RESUMEN ESTADÍSTICO ====================
   const r = resumen
@@ -195,8 +226,8 @@ export async function construirLibroExcel({ resumen, resultados = [], escenarios
     resultados.length > 0
       ? resultados.map((s) => ({
           Sesion_ID: s.sesion_id,
+          Codigo_Participante: obtenerCodigo(s),
           Fecha: s.creada_en ? new Date(s.creada_en).toLocaleString('es-EC') : '',
-          Participante: s.nombre || '',
           Carrera: s.carrera || '',
           Semestre: s.semestre ?? '',
           Audifono: s.tipo_audifono === 'diadema' ? 'Diadema' : 'Botón',
@@ -231,27 +262,23 @@ export async function construirLibroExcel({ resumen, resultados = [], escenarios
   // ==================== HOJA 3: ESCENARIOS DETALLE ====================
   const hoja3Datos =
     escenarios.length > 0
-      ? escenarios.map((e) => {
-          const perf = perfilesMap[e.usuario_id] || {}
-          return {
-            Escenario_ID: e.id,
-            Sesion_ID: e.sesion_id,
-            Participante: perf.nombre || '',
-            Correo: perf.email || '',
-            Etapa_Sesion: e.etapa_sesion || '',
-            Posicion: e.posicion,
-            Condicion_Sonora: e.tipo === 'ruido' ? 'Ruido Urbano' : 'Calma',
-            Texto: textosMap[e.texto_id] || `Texto ${e.texto_id}`,
-            Tiempo_Lectura_ms: e.tiempo_lectura_ms ?? '',
-            Tiempo_Lectura_s: e.tiempo_lectura_ms !== null ? fmtNum(e.tiempo_lectura_ms / 1000, 1) : '',
-            Camara_Activa: e.camara_activa ? 'Sí' : 'No',
-            Atencion_Visual_Pct: fmtNum(e.porcentaje_atencion, 2),
-            Total_Distracciones: e.total_distracciones ?? 0,
-            Picos_FFT: e.picos_ruido ?? 0,
-            Distracciones_En_Pico: e.distracciones_en_pico ?? 0,
-            Cambios_Pestana: e.cambios_pestana ?? 0
-          }
-        })
+      ? escenarios.map((e) => ({
+          Escenario_ID: e.id,
+          Sesion_ID: e.sesion_id,
+          Codigo_Participante: obtenerCodigo(e),
+          Etapa_Sesion: e.etapa_sesion || '',
+          Posicion: e.posicion,
+          Condicion_Sonora: e.tipo === 'ruido' ? 'Ruido Urbano' : 'Calma',
+          Texto: textosMap[e.texto_id] || `Texto ${e.texto_id}`,
+          Tiempo_Lectura_ms: e.tiempo_lectura_ms ?? '',
+          Tiempo_Lectura_s: e.tiempo_lectura_ms !== null ? fmtNum(e.tiempo_lectura_ms / 1000, 1) : '',
+          Camara_Activa: e.camara_activa ? 'Sí' : 'No',
+          Atencion_Visual_Pct: fmtNum(e.porcentaje_atencion, 2),
+          Total_Distracciones: e.total_distracciones ?? 0,
+          Picos_FFT: e.picos_ruido ?? 0,
+          Distracciones_En_Pico: e.distracciones_en_pico ?? 0,
+          Cambios_Pestana: e.cambios_pestana ?? 0
+        }))
       : [{ Info: 'No hay escenarios registrados todavía.' }]
   const hoja3Limpia = sanitizarFilasExcel(hoja3Datos)
   const ws3 = XLSX.utils.json_to_sheet(hoja3Limpia)
@@ -265,7 +292,7 @@ export async function construirLibroExcel({ resumen, resultados = [], escenarios
       ? respuestas.map((resp) => ({
           Respuesta_ID: resp.id,
           Sesion_ID: resp.sesion_id || '',
-          Participante: resp.participante || '',
+          Codigo_Participante: obtenerCodigo(resp),
           Condicion_Sonora: resp.tipo_escenario === 'ruido' ? 'Ruido Urbano' : 'Calma',
           Texto: resp.titulo_texto || '',
           Pregunta_Orden: resp.orden,
