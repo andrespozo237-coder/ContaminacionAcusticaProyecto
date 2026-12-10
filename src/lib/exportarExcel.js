@@ -1,5 +1,31 @@
 import * as XLSX from 'xlsx'
 
+const REGEX_FORMULA_EXCEL = /^[=+\-@\t\r]/
+
+/**
+ * Neutraliza Spreadsheet / CSV Formula Injection prefijando comilla simple si el texto inicia con =, +, -, @.
+ */
+export function sanitizarTextoExcel(valor) {
+  if (valor === null || valor === undefined) return ''
+  if (typeof valor === 'number') return Number.isFinite(valor) ? valor : ''
+  const texto = String(valor).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+  const recortado = texto.trimStart()
+  if (REGEX_FORMULA_EXCEL.test(texto) || REGEX_FORMULA_EXCEL.test(recortado)) {
+    return `'${texto}`
+  }
+  return texto
+}
+
+function sanitizarFilasExcel(filas) {
+  return filas.map((fila) => {
+    const limpia = {}
+    for (const [k, v] of Object.entries(fila)) {
+      limpia[k] = typeof v === 'number' ? v : sanitizarTextoExcel(v)
+    }
+    return limpia
+  })
+}
+
 function fmtNum(val, dec = 2) {
   if (val === null || val === undefined || !Number.isFinite(Number(val))) return ''
   return Number(Number(val).toFixed(dec))
@@ -160,8 +186,9 @@ export function construirLibroExcel({ resumen, resultados = [], escenarios = [],
       Conclusion_Alfa_0_05: `${r.picos.totalPicosRuido} picos acústicos registrados en ruido`
     }
   ]
-  const ws1 = XLSX.utils.json_to_sheet(hoja1Datos)
-  ajustarAnchos(ws1, hoja1Datos)
+  const hoja1Limpia = sanitizarFilasExcel(hoja1Datos)
+  const ws1 = XLSX.utils.json_to_sheet(hoja1Limpia)
+  ajustarAnchos(ws1, hoja1Limpia)
   XLSX.utils.book_append_sheet(wb, ws1, 'Resumen_Estadistico')
 
   // ==================== HOJA 2: SESIONES PARTICIPANTES ====================
@@ -197,8 +224,9 @@ export function construirLibroExcel({ resumen, resultados = [], escenarios = [],
           Cambios_Pestana_Ruido: s.cambios_pestana_ruido ?? 0
         }))
       : [{ Info: 'No hay sesiones completadas registradas todavía.' }]
-  const ws2 = XLSX.utils.json_to_sheet(hoja2Datos)
-  ajustarAnchos(ws2, hoja2Datos)
+  const hoja2Limpia = sanitizarFilasExcel(hoja2Datos)
+  const ws2 = XLSX.utils.json_to_sheet(hoja2Limpia)
+  ajustarAnchos(ws2, hoja2Limpia)
   XLSX.utils.book_append_sheet(wb, ws2, 'Sesiones_Participantes')
 
   // ==================== HOJA 3: ESCENARIOS DETALLE ====================
@@ -226,8 +254,9 @@ export function construirLibroExcel({ resumen, resultados = [], escenarios = [],
           }
         })
       : [{ Info: 'No hay escenarios registrados todavía.' }]
-  const ws3 = XLSX.utils.json_to_sheet(hoja3Datos)
-  ajustarAnchos(ws3, hoja3Datos)
+  const hoja3Limpia = sanitizarFilasExcel(hoja3Datos)
+  const ws3 = XLSX.utils.json_to_sheet(hoja3Limpia)
+  ajustarAnchos(ws3, hoja3Limpia)
   XLSX.utils.book_append_sheet(wb, ws3, 'Escenarios_Detalle')
 
   // ==================== HOJA 4: RESPUESTAS 20 ÍTEMS ====================
@@ -248,8 +277,9 @@ export function construirLibroExcel({ resumen, resultados = [], escenarios = [],
           Tiempo_Respuesta_s: fmtNum((resp.tiempo_ms || 0) / 1000, 2)
         }))
       : [{ Info: 'No hay respuestas individuales registradas todavía.' }]
-  const ws4 = XLSX.utils.json_to_sheet(hoja4Datos)
-  ajustarAnchos(ws4, hoja4Datos)
+  const hoja4Limpia = sanitizarFilasExcel(hoja4Datos)
+  const ws4 = XLSX.utils.json_to_sheet(hoja4Limpia)
+  ajustarAnchos(ws4, hoja4Limpia)
   XLSX.utils.book_append_sheet(wb, ws4, 'Respuestas_Items')
 
   return wb

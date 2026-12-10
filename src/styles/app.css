@@ -1505,20 +1505,52 @@ h2 {
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   padding: 15px 18px;
   background: var(--surface);
   border: 1px solid var(--border);
   margin-bottom: 16px;
 }
 
-.filter-bar input {
+.filter-search-box {
   flex: 1;
   min-width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.filter-search-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.filter-bar input {
+  flex: 1;
+  min-width: 0;
   padding: 10px 13px;
   border: 1px solid var(--border);
   border-radius: 3px;
   font-size: 0.94rem;
+}
+
+.btn-clear-filter {
+  flex-shrink: 0;
+  padding: 9px 12px;
+}
+
+.input-invalid {
+  border-color: var(--err-text) !important;
+  background: var(--err-bg) !important;
+}
+
+.field-error {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--err-text);
+  margin-top: 2px;
+  line-height: 1.35;
 }
 
 .filter-bar select {

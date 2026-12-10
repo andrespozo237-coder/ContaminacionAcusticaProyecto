@@ -2,8 +2,21 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
+import { parsearEnteroSeguro } from '../lib/validacionPerfil'
 
 const SEGUNDOS_PAUSA = 60
+
+/** Calcula los segundos restantes acotados estrictamente entre 0 y SEGUNDOS_PAUSA. */
+function calcularRestantesSeguros(claveFin, ahora) {
+  const maxFin = ahora + SEGUNDOS_PAUSA * 1000
+  const finGuardado = parsearEnteroSeguro(sessionStorage.getItem(claveFin), 0, Number.MAX_SAFE_INTEGER, 0)
+  if (!finGuardado || finGuardado > maxFin) {
+    const nuevoFin = maxFin
+    sessionStorage.setItem(claveFin, String(nuevoFin))
+    return SEGUNDOS_PAUSA
+  }
+  return Math.max(0, Math.min(SEGUNDOS_PAUSA, Math.ceil((finGuardado - ahora) / 1000)))
+}
 
 export default function PausaPage() {
   const { user } = useAuth()
@@ -38,16 +51,7 @@ export default function PausaPage() {
 
       setSesionId(data.id)
       const claveFin = `pausa_fin_${data.id}`
-      const finGuardado = Number(sessionStorage.getItem(claveFin) || 0)
-      const ahora = Date.now()
-
-      if (finGuardado > 0) {
-        const restantes = Math.max(0, Math.ceil((finGuardado - ahora) / 1000))
-        setSegundos(restantes)
-      } else {
-        sessionStorage.setItem(claveFin, String(ahora + SEGUNDOS_PAUSA * 1000))
-        setSegundos(SEGUNDOS_PAUSA)
-      }
+      setSegundos(calcularRestantesSeguros(claveFin, Date.now()))
     }
     validarSesion()
     return () => {
@@ -59,10 +63,7 @@ export default function PausaPage() {
     if (!sesionId || segundos <= 0) return
     const claveFin = `pausa_fin_${sesionId}`
     const t = window.setInterval(() => {
-      const finGuardado = Number(sessionStorage.getItem(claveFin) || 0)
-      if (!finGuardado) return
-      const restantes = Math.max(0, Math.ceil((finGuardado - Date.now()) / 1000))
-      setSegundos(restantes)
+      setSegundos(calcularRestantesSeguros(claveFin, Date.now()))
     }, 500)
     return () => clearInterval(t)
   }, [sesionId, segundos])

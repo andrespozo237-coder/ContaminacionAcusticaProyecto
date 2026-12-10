@@ -3,8 +3,18 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { calcularResumenEstadistico } from '../lib/estadistica'
 import { descargarExcelResultados } from '../lib/exportarExcel'
+import {
+  normalizarTextoBusqueda,
+  validarBusquedaSesion,
+  validarBusquedaUsuario
+} from '../lib/validacionPerfil'
 
 const TAM_PAGINA = 8
+const FILTROS_ORDEN_VALIDOS = new Set(['todos', 'ruido_primero', 'calma_primero'])
+const FILTROS_AUDIFONO_VALIDOS = new Set(['todos', 'diadema', 'boton'])
+const FILTROS_CAMARA_VALIDOS = new Set(['todas', 'activa', 'sin_camara'])
+const FILTROS_ROL_VALIDOS = new Set(['todos', 'estudiante', 'admin'])
+const FILTROS_ESTADO_VALIDOS = new Set(['todos', 'Completada', 'En curso', 'Pendiente'])
 
 function fmtN(val, dec = 1, suf = '') {
   if (val === null || val === undefined || !Number.isFinite(Number(val))) return '—'
@@ -454,10 +464,22 @@ export default function AdminPage() {
     return Array.from(setC).sort()
   }, [resultados])
 
+  const validacionBusquedaSesion = useMemo(
+    () => validarBusquedaSesion(busquedaSesion),
+    [busquedaSesion]
+  )
+
+  const carrerasValidasSet = useMemo(() => new Set(['todas', ...carrerasUnicas]), [carrerasUnicas])
+
   const sesionesFiltradas = useMemo(() => {
-    const q = busquedaSesion.trim().toLowerCase()
+    if (!validacionBusquedaSesion.valido) return []
+    const q = validacionBusquedaSesion.normalizado
     return resultados.filter((s) => {
-      if (q && !(s.nombre || '').toLowerCase().includes(q) && !(s.carrera || '').toLowerCase().includes(q)) {
+      if (
+        q &&
+        !normalizarTextoBusqueda(s.nombre).includes(q) &&
+        !normalizarTextoBusqueda(s.carrera).includes(q)
+      ) {
         return false
       }
       if (filtroCarrera !== 'todas' && s.carrera !== filtroCarrera) return false
@@ -467,7 +489,7 @@ export default function AdminPage() {
       if (filtroCamara === 'sin_camara' && (s.camara_activa_calma || s.camara_activa_ruido)) return false
       return true
     })
-  }, [resultados, busquedaSesion, filtroCarrera, filtroOrden, filtroAudifono, filtroCamara])
+  }, [resultados, validacionBusquedaSesion, filtroCarrera, filtroOrden, filtroAudifono, filtroCamara])
 
   useEffect(() => {
     setPaginaSesiones(1)
@@ -499,13 +521,19 @@ export default function AdminPage() {
     })
   }, [perfiles, sesionesRaw])
 
+  const validacionBusquedaUsuario = useMemo(
+    () => validarBusquedaUsuario(busquedaUsuario),
+    [busquedaUsuario]
+  )
+
   const usuariosFiltrados = useMemo(() => {
-    const q = busquedaUsuario.trim().toLowerCase()
+    if (!validacionBusquedaUsuario.valido) return []
+    const q = validacionBusquedaUsuario.normalizado
     return usuariosEnriquecidos.filter((u) => {
       if (
         q &&
-        !(u.nombre || '').toLowerCase().includes(q) &&
-        !(u.email || '').toLowerCase().includes(q)
+        !normalizarTextoBusqueda(u.nombre).includes(q) &&
+        !normalizarTextoBusqueda(u.email).includes(q)
       ) {
         return false
       }
@@ -513,7 +541,7 @@ export default function AdminPage() {
       if (filtroEstadoPrueba !== 'todos' && u.estadoPrueba !== filtroEstadoPrueba) return false
       return true
     })
-  }, [usuariosEnriquecidos, busquedaUsuario, filtroRol, filtroEstadoPrueba])
+  }, [usuariosEnriquecidos, validacionBusquedaUsuario, filtroRol, filtroEstadoPrueba])
 
   useEffect(() => {
     setPaginaUsuarios(1)
@@ -810,13 +838,41 @@ export default function AdminPage() {
             </div>
 
             <div className="filter-bar">
-              <input
-                type="text"
-                value={busquedaSesion}
-                onChange={(e) => setBusquedaSesion(e.target.value)}
-                placeholder="Buscar alumno..."
-              />
-              <select value={filtroCarrera} onChange={(e) => setFiltroCarrera(e.target.value)}>
+              <div className="filter-search-box">
+                <div className="filter-search-row">
+                  <input
+                    type="text"
+                    value={busquedaSesion}
+                    onChange={(e) => setBusquedaSesion(e.target.value)}
+                    placeholder="Buscar alumno o departamento..."
+                    maxLength={60}
+                    aria-label="Buscar alumno o departamento"
+                    aria-invalid={!validacionBusquedaSesion.valido}
+                    className={!validacionBusquedaSesion.valido ? 'input-invalid' : ''}
+                  />
+                  {busquedaSesion && (
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm btn-clear-filter"
+                      onClick={() => setBusquedaSesion('')}
+                    >
+                      Limpiar
+                    </button>
+                  )}
+                </div>
+                {!validacionBusquedaSesion.valido && (
+                  <span className="field-error" role="alert">
+                    {validacionBusquedaSesion.error}
+                  </span>
+                )}
+              </div>
+              <select
+                value={filtroCarrera}
+                onChange={(e) => {
+                  const val = e.target.value
+                  if (carrerasValidasSet.has(val)) setFiltroCarrera(val)
+                }}
+              >
                 <option value="todas">Departamento: Todos</option>
                 {carrerasUnicas.map((c) => (
                   <option key={c} value={c}>
@@ -824,17 +880,35 @@ export default function AdminPage() {
                   </option>
                 ))}
               </select>
-              <select value={filtroOrden} onChange={(e) => setFiltroOrden(e.target.value)}>
+              <select
+                value={filtroOrden}
+                onChange={(e) => {
+                  const val = e.target.value
+                  if (FILTROS_ORDEN_VALIDOS.has(val)) setFiltroOrden(val)
+                }}
+              >
                 <option value="todos">Orden: Todos</option>
                 <option value="ruido_primero">Ruido primero</option>
                 <option value="calma_primero">Calma primero</option>
               </select>
-              <select value={filtroAudifono} onChange={(e) => setFiltroAudifono(e.target.value)}>
+              <select
+                value={filtroAudifono}
+                onChange={(e) => {
+                  const val = e.target.value
+                  if (FILTROS_AUDIFONO_VALIDOS.has(val)) setFiltroAudifono(val)
+                }}
+              >
                 <option value="todos">Audífono: Todos</option>
                 <option value="diadema">Diadema (Over-ear)</option>
                 <option value="boton">Botón (In-ear)</option>
               </select>
-              <select value={filtroCamara} onChange={(e) => setFiltroCamara(e.target.value)}>
+              <select
+                value={filtroCamara}
+                onChange={(e) => {
+                  const val = e.target.value
+                  if (FILTROS_CAMARA_VALIDOS.has(val)) setFiltroCamara(val)
+                }}
+              >
                 <option value="todas">Cámara: Todas</option>
                 <option value="activa">Cámara: Activa</option>
                 <option value="sin_camara">Cámara: Sin cámara</option>
@@ -916,18 +990,52 @@ export default function AdminPage() {
             </div>
 
             <div className="filter-bar">
-              <input
-                type="text"
-                value={busquedaUsuario}
-                onChange={(e) => setBusquedaUsuario(e.target.value)}
-                placeholder="Buscar por nombre o correo..."
-              />
-              <select value={filtroRol} onChange={(e) => setFiltroRol(e.target.value)}>
+              <div className="filter-search-box">
+                <div className="filter-search-row">
+                  <input
+                    type="text"
+                    value={busquedaUsuario}
+                    onChange={(e) => setBusquedaUsuario(e.target.value)}
+                    placeholder="Buscar por nombre o correo..."
+                    maxLength={80}
+                    aria-label="Buscar usuario por nombre o correo"
+                    aria-invalid={!validacionBusquedaUsuario.valido}
+                    className={!validacionBusquedaUsuario.valido ? 'input-invalid' : ''}
+                  />
+                  {busquedaUsuario && (
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm btn-clear-filter"
+                      onClick={() => setBusquedaUsuario('')}
+                    >
+                      Limpiar
+                    </button>
+                  )}
+                </div>
+                {!validacionBusquedaUsuario.valido && (
+                  <span className="field-error" role="alert">
+                    {validacionBusquedaUsuario.error}
+                  </span>
+                )}
+              </div>
+              <select
+                value={filtroRol}
+                onChange={(e) => {
+                  const val = e.target.value
+                  if (FILTROS_ROL_VALIDOS.has(val)) setFiltroRol(val)
+                }}
+              >
                 <option value="todos">Rol: Todos</option>
                 <option value="estudiante">Estudiante</option>
                 <option value="admin">Admin</option>
               </select>
-              <select value={filtroEstadoPrueba} onChange={(e) => setFiltroEstadoPrueba(e.target.value)}>
+              <select
+                value={filtroEstadoPrueba}
+                onChange={(e) => {
+                  const val = e.target.value
+                  if (FILTROS_ESTADO_VALIDOS.has(val)) setFiltroEstadoPrueba(val)
+                }}
+              >
                 <option value="todos">Estado: Todos</option>
                 <option value="Completada">Completada</option>
                 <option value="En curso">En curso</option>

@@ -5,11 +5,42 @@
 
 create table if not exists perfiles (
   id uuid primary key references auth.users on delete cascade,
-  nombre text not null check (char_length(nombre) between 3 and 60),
-  carrera text check (carrera is null or char_length(carrera) between 3 and 100),
-  semestre smallint check (semestre is null or (semestre between 1 and 12)),
+  nombre text not null
+    constraint perfiles_nombre_higiene_check check (
+      char_length(nombre) between 3 and 60
+      and nombre = btrim(nombre)
+      and nombre !~ '[<>]'
+      and nombre !~ '^[=+\-@]'
+      and nombre !~ '\s{2,}'
+    ),
+  carrera text
+    constraint perfiles_carrera_check check (
+      carrera is null
+      or carrera in (
+        'Departamento de Ciencias de la Computación',
+        'Departamento de Ciencias Económicas, Administrativas y del Comercio',
+        'Departamento de Ciencias de la Energía y Mecánica',
+        'Departamento de Ciencias de la Tierra y la Construcción',
+        'Departamento de Ciencias de la Vida y de la Agricultura',
+        'Departamento de Ciencias Humanas y Sociales',
+        'Departamento de Eléctrica, Electrónica y Telecomunicaciones',
+        'Departamento de Ciencias Médicas',
+        'Departamento de Seguridad y Defensa'
+      )
+    ),
+  semestre smallint constraint perfiles_semestre_check check (semestre is null or (semestre between 1 and 10)),
   rol text not null default 'estudiante' check (rol in ('estudiante','admin')),
-  creado_en timestamptz not null default now()
+  creado_en timestamptz not null default now(),
+  constraint perfiles_nombre_formato_check check (
+    rol = 'admin'
+    or (carrera is null and semestre is null)
+    or (
+      char_length(nombre) between 5 and 60
+      and nombre ~ '^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+([ ''-][A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)+$'
+      and nombre ~ ' '
+      and nombre !~* '([A-Za-zÁÉÍÓÚÜÑáéíóúüñ])\1\1'
+    )
+  )
 );
 
 alter table perfiles
@@ -61,7 +92,7 @@ create table if not exists escenarios (
   texto_id smallint not null references textos(id),
   posicion smallint not null check (posicion in (1,2)),
   tiempo_lectura_ms int check (tiempo_lectura_ms is null or tiempo_lectura_ms between 0 and 1800000),
-  cambios_pestana int not null default 0,
+  cambios_pestana int not null default 0 constraint escenarios_cambios_pestana_check check (cambios_pestana between 0 and 10000),
   unique (sesion_id, posicion),
   unique (sesion_id, tipo)
 );

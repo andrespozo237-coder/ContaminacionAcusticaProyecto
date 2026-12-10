@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { reproducirTonoLateral } from '../lib/tonoAudifonos'
 import { IconoAltavoz, IconoAudifonoBoton, IconoAudifonoDiadema } from '../components/IconosAudifonos'
+import { TIPOS_AUDIFONO_VALIDOS } from '../lib/validacionPerfil'
 
 const OPCIONES_AUDIFONO = [
   {
@@ -66,7 +67,9 @@ export default function PreparacionPage() {
       const abierta = data.find((s) => !s.completada)
       if (abierta) {
         setSesionAbierta(abierta)
-        setTipoAudifono(abierta.tipo_audifono)
+        if (TIPOS_AUDIFONO_VALIDOS.has(abierta.tipo_audifono)) {
+          setTipoAudifono(abierta.tipo_audifono)
+        }
       } else if (data.some((s) => s.completada)) {
         setSesionCompletada(true)
       }
@@ -181,6 +184,10 @@ export default function PreparacionPage() {
     setError('')
     if (!consentimiento || !volumenOk) {
       setError('Debes aceptar el consentimiento informado y confirmar tus audífonos al 50 % de volumen.')
+      return
+    }
+    if (!TIPOS_AUDIFONO_VALIDOS.has(tipoAudifono)) {
+      setError('Selecciona un tipo de audífono válido (Diadema o Botón).')
       return
     }
     if (!audifonosListos && !sesionAbierta) {

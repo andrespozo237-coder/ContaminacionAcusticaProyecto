@@ -4,11 +4,13 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { AudioEngine } from '../lib/audioEngine'
 import { VisionEngine } from '../lib/visionEngine'
+import { parsearEnteroSeguro } from '../lib/validacionPerfil'
 
 export default function EscenarioPage() {
   const { pos } = useParams()
-  const posicion = Number(pos) === 2 ? 2 : 1
-  const etapaEsperada = posicion === 1 ? 'escenario1' : 'escenario2'
+  const posValida = pos === '1' || pos === '2'
+  const posicion = posValida ? Number(pos) : null
+  const etapaEsperada = posicion === 1 ? 'escenario1' : posicion === 2 ? 'escenario2' : null
 
   const { user } = useAuth()
   const navigate = useNavigate()
@@ -45,6 +47,10 @@ export default function EscenarioPage() {
   const ultimoCambioTsRef = useRef(0)
 
   useEffect(() => {
+    if (!posValida) {
+      navigate('/preparacion', { replace: true })
+      return
+    }
     let activo = true
     setCargando(true)
     setError('')
@@ -112,8 +118,14 @@ export default function EscenarioPage() {
         setTexto(txt)
         setPreguntas(pregs || [])
 
-        const guardadoCambios = Number(sessionStorage.getItem(`cambios_${esc.id}`) || 0)
-        const inicialCambios = Math.max(esc.cambios_pestana || 0, guardadoCambios)
+        const guardadoCambios = parsearEnteroSeguro(
+          sessionStorage.getItem(`cambios_${esc.id}`),
+          0,
+          10000,
+          0
+        )
+        const baseCambios = parsearEnteroSeguro(esc.cambios_pestana, 0, 10000, 0)
+        const inicialCambios = Math.max(baseCambios, guardadoCambios)
         cambiosPestanaRef.current = inicialCambios
         setCambiosPestana(inicialCambios)
 
@@ -136,7 +148,7 @@ export default function EscenarioPage() {
       activo = false
       detenerMotores()
     }
-  }, [posicion, etapaEsperada, user.id, navigate])
+  }, [posValida, posicion, etapaEsperada, user.id, navigate])
 
   // Conteo de cambios de pestaña / pérdida de foco durante lectura y preguntas (ACT-17)
   useEffect(() => {
@@ -146,7 +158,7 @@ export default function EscenarioPage() {
       const ahora = Date.now()
       if (ahora - ultimoCambioTsRef.current < 800) return
       ultimoCambioTsRef.current = ahora
-      const nuevo = cambiosPestanaRef.current + 1
+      const nuevo = Math.min(10000, cambiosPestanaRef.current + 1)
       cambiosPestanaRef.current = nuevo
       setCambiosPestana(nuevo)
       sessionStorage.setItem(`cambios_${escenario.id}`, String(nuevo))
@@ -264,10 +276,23 @@ export default function EscenarioPage() {
 
   async function guardarRespuesta() {
     if (opcionSeleccionada === null || enviandoRespuesta) return
+    const preguntaActual = preguntas[indicePregunta]
+    const opcionValida =
+      Number.isInteger(opcionSeleccionada) && opcionSeleccionada >= 0 && opcionSeleccionada <= 3
+    const ordenValido =
+      preguntaActual &&
+      Number.isInteger(preguntaActual.orden) &&
+      preguntaActual.orden >= 1 &&
+      preguntaActual.orden <= 10
+
+    if (!opcionValida || !ordenValido) {
+      setError('Opción o número de pregunta no válido. Selecciona una alternativa entre A y D.')
+      return
+    }
+
     setError('')
     setEnviandoRespuesta(true)
 
-    const preguntaActual = preguntas[indicePregunta]
     const transcurrido = Math.round(performance.now() - (inicioPreguntaRef.current || performance.now()))
     const tiempoMs = Math.max(1, Math.min(1800000, transcurrido))
 
