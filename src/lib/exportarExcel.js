@@ -178,7 +178,10 @@ export async function construirLibroExcel({
       Indicador_o_Prueba: 'Wilcoxon pareado — Nota (Calma vs. Ruido)',
       Calma: fmtNum(r.nota.medianaCalma, 2),
       Ruido_Urbano: fmtNum(r.nota.medianaRuido, 2),
-      Diferencia_o_Estadistico: r.pruebas.wilcoxonNota.w !== null ? `W = ${r.pruebas.wilcoxonNota.w}` : 'N/D',
+      Diferencia_o_Estadistico:
+        r.pruebas.wilcoxonNota.w !== null
+          ? `W = ${r.pruebas.wilcoxonNota.w}${r.pruebas.wilcoxonNota.rBiserial !== null ? ` · r_rb = ${fmtNum(r.pruebas.wilcoxonNota.rBiserial, 3)} (${r.pruebas.wilcoxonNota.magnitudEfecto})` : ''}`
+          : 'N/D',
       Valor_p: fmtP(r.pruebas.wilcoxonNota.p),
       Conclusion_Alfa_0_05:
         r.pruebas.wilcoxonNota.p === null
@@ -193,7 +196,7 @@ export async function construirLibroExcel({
       Ruido_Urbano: fmtNum(r.nota.mediaRuido, 2),
       Diferencia_o_Estadistico:
         r.pruebas.tTestNota.t !== null && Number.isFinite(r.pruebas.tTestNota.t)
-          ? `t(${r.pruebas.tTestNota.gl}) = ${fmtNum(r.pruebas.tTestNota.t, 3)}`
+          ? `t(${r.pruebas.tTestNota.gl}) = ${fmtNum(r.pruebas.tTestNota.t, 3)}${r.pruebas.tTestNota.dCohen !== null ? ` · d = ${fmtNum(r.pruebas.tTestNota.dCohen, 3)} (${r.pruebas.tTestNota.magnitudEfecto})` : ''}`
           : 'N/D',
       Valor_p: fmtP(r.pruebas.tTestNota.p),
       Conclusion_Alfa_0_05:
@@ -208,7 +211,9 @@ export async function construirLibroExcel({
       Calma: fmtNum(r.atencion.mediaCalma, 2),
       Ruido_Urbano: fmtNum(r.atencion.mediaRuido, 2),
       Diferencia_o_Estadistico:
-        r.pruebas.wilcoxonAtencion.w !== null ? `W = ${r.pruebas.wilcoxonAtencion.w}` : 'N/D',
+        r.pruebas.wilcoxonAtencion.w !== null
+          ? `W = ${r.pruebas.wilcoxonAtencion.w}${r.pruebas.wilcoxonAtencion.rBiserial !== null ? ` · r_rb = ${fmtNum(r.pruebas.wilcoxonAtencion.rBiserial, 3)} (${r.pruebas.wilcoxonAtencion.magnitudEfecto})` : ''}`
+          : 'N/D',
       Valor_p: fmtP(r.pruebas.wilcoxonAtencion.p),
       Conclusion_Alfa_0_05:
         r.pruebas.wilcoxonAtencion.p === null
@@ -222,7 +227,9 @@ export async function construirLibroExcel({
       Calma: fmtNum(r.respuestaSeg.mediaCalma !== null ? r.respuestaSeg.mediaCalma * 1000 : null, 0),
       Ruido_Urbano: fmtNum(r.respuestaSeg.mediaRuido !== null ? r.respuestaSeg.mediaRuido * 1000 : null, 0),
       Diferencia_o_Estadistico:
-        r.pruebas.wilcoxonTiempoResp.w !== null ? `W = ${r.pruebas.wilcoxonTiempoResp.w}` : 'N/D',
+        r.pruebas.wilcoxonTiempoResp.w !== null
+          ? `W = ${r.pruebas.wilcoxonTiempoResp.w}${r.pruebas.wilcoxonTiempoResp.rBiserial !== null ? ` · r_rb = ${fmtNum(r.pruebas.wilcoxonTiempoResp.rBiserial, 3)} (${r.pruebas.wilcoxonTiempoResp.magnitudEfecto})` : ''}`
+          : 'N/D',
       Valor_p: fmtP(r.pruebas.wilcoxonTiempoResp.p),
       Conclusion_Alfa_0_05:
         r.pruebas.wilcoxonTiempoResp.p === null

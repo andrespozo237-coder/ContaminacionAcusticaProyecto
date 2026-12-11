@@ -270,7 +270,7 @@ function BloqueWilcoxonExplicativo({ resumen }) {
                   <div style={{ fontSize: '0.82rem', color: 'var(--muted)', fontFamily: 'var(--mono)' }}>
                     {eje.res.p === null
                       ? 'Sin pares suficientes'
-                      : `W = ${eje.res.w.toFixed(1)} · p = ${fmtP(eje.res.p)} · pares = ${eje.res.nEfectivo}`}
+                      : `W = ${eje.res.w.toFixed(1)} · p = ${fmtP(eje.res.p)}${eje.res.rBiserial !== null ? ` · r_rb = ${eje.res.rBiserial.toFixed(2)} (${eje.res.magnitudEfecto})` : ''} · n = ${eje.res.nEfectivo}`}
                   </div>
                 </div>
                 <span className={`badge ${eje.res.p === null ? '' : eje.res.significativo ? 'badge-ok' : 'badge-warn'}`}>
@@ -923,7 +923,7 @@ export default function AdminPage() {
                       <td>t-test pareado (Nota Calma vs. Ruido)</td>
                       <td>
                         {resumen.pruebas.tTestNota.t !== null && Number.isFinite(resumen.pruebas.tTestNota.t)
-                          ? `t(${resumen.pruebas.tTestNota.gl}) = ${resumen.pruebas.tTestNota.t.toFixed(2)} · p = ${fmtP(resumen.pruebas.tTestNota.p)}`
+                          ? `t(${resumen.pruebas.tTestNota.gl}) = ${resumen.pruebas.tTestNota.t.toFixed(2)} · p = ${fmtP(resumen.pruebas.tTestNota.p)}${resumen.pruebas.tTestNota.dCohen !== null ? ` · d = ${resumen.pruebas.tTestNota.dCohen.toFixed(2)} (${resumen.pruebas.tTestNota.magnitudEfecto})` : ''}`
                           : 'Datos insuficientes'}
                       </td>
                     </tr>

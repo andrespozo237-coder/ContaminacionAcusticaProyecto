@@ -133,6 +133,24 @@ function pValorNormalDosColas(z) {
   return Math.min(1, Math.max(0, erfcAprox(Math.abs(z) / Math.SQRT2)))
 }
 
+function clasificarEfectoD(d) {
+  if (d === null || d === undefined || !Number.isFinite(d)) return null
+  const a = Math.abs(d)
+  if (a < 0.2) return 'despreciable'
+  if (a < 0.5) return 'pequeño'
+  if (a < 0.8) return 'mediano'
+  return 'grande'
+}
+
+function clasificarEfectoR(r) {
+  if (r === null || r === undefined || !Number.isFinite(r)) return null
+  const a = Math.abs(r)
+  if (a < 0.1) return 'despreciable'
+  if (a < 0.3) return 'pequeño'
+  if (a < 0.5) return 'mediano'
+  return 'grande'
+}
+
 /**
  * Prueba t de Student para muestras pareadas (dos colas).
  * Recibe pares [[calma_1, ruido_1], ...].
@@ -143,7 +161,17 @@ export function tTestPareado(pares) {
   )
   const n = validos.length
   if (n < 2) {
-    return { n, gl: Math.max(0, n - 1), t: null, p: null, mediaDif: null, sdDif: null, significativo: false }
+    return {
+      n,
+      gl: Math.max(0, n - 1),
+      t: null,
+      p: null,
+      mediaDif: null,
+      sdDif: null,
+      dCohen: null,
+      magnitudEfecto: null,
+      significativo: false
+    }
   }
 
   const difs = validos.map(([a, b]) => Number(a) - Number(b))
@@ -153,6 +181,7 @@ export function tTestPareado(pares) {
 
   if (!sdDif || sdDif === 0) {
     const pCero = mediaDif === 0 ? 1 : 0
+    const dCero = mediaDif === 0 ? 0 : null
     return {
       n,
       gl,
@@ -160,11 +189,14 @@ export function tTestPareado(pares) {
       p: pCero,
       mediaDif,
       sdDif: 0,
+      dCohen: dCero,
+      magnitudEfecto: dCero === 0 ? 'despreciable' : null,
       significativo: pCero < 0.05
     }
   }
 
   const t = mediaDif / (sdDif / Math.sqrt(n))
+  const dCohen = Number((mediaDif / sdDif).toFixed(3))
   const x = gl / (gl + t * t)
   const p = Math.min(1, Math.max(0, betaIncompletaRegularizada(gl / 2, 0.5, x)))
 
@@ -175,6 +207,8 @@ export function tTestPareado(pares) {
     p,
     mediaDif,
     sdDif,
+    dCohen,
+    magnitudEfecto: clasificarEfectoD(dCohen),
     significativo: p < 0.05
   }
 }
@@ -190,7 +224,19 @@ export function wilcoxonPareado(pares) {
   )
   const nTotal = validos.length
   if (nTotal < 2) {
-    return { nTotal, nEfectivo: 0, w: null, wMas: null, wMenos: null, p: null, significativo: false, metodo: 'insuficiente' }
+    return {
+      nTotal,
+      nEfectivo: 0,
+      w: null,
+      wMas: null,
+      wMenos: null,
+      p: null,
+      rBiserial: null,
+      rRosenthal: null,
+      magnitudEfecto: null,
+      significativo: false,
+      metodo: 'insuficiente'
+    }
   }
 
   const noCero = validos
@@ -201,7 +247,19 @@ export function wilcoxonPareado(pares) {
 
   const m = noCero.length
   if (m === 0) {
-    return { nTotal, nEfectivo: 0, w: 0, wMas: 0, wMenos: 0, p: 1, significativo: false, metodo: 'sin_diferencias' }
+    return {
+      nTotal,
+      nEfectivo: 0,
+      w: 0,
+      wMas: 0,
+      wMenos: 0,
+      p: 1,
+      rBiserial: 0,
+      rRosenthal: 0,
+      magnitudEfecto: 'despreciable',
+      significativo: false,
+      metodo: 'sin_diferencias'
+    }
   }
 
   // Asignación de rangos promedio en caso de empates
@@ -231,6 +289,15 @@ export function wilcoxonPareado(pares) {
   const w = Math.min(wMas, wMenos)
   const sumaTotal = (m * (m + 1)) / 2
 
+  const mu = sumaTotal / 2
+  const correccionEmpates = gruposEmpate.reduce((acc, t) => acc + (t ** 3 - t), 0) / 48
+  const varianza = (m * (m + 1) * (2 * m + 1)) / 24 - correccionEmpates
+  const sigma = Math.sqrt(Math.max(1e-9, varianza))
+
+  // Tamaño del efecto: correlación biserial de rangos emparejados (Kerby, 2014) y r de Rosenthal
+  const rBiserial = sumaTotal > 0 ? Number(((wMas - wMenos) / sumaTotal).toFixed(3)) : 0
+  const rRosenthal = Number(Math.min(1, Math.abs(w - mu) / sigma / Math.sqrt(m)).toFixed(3))
+
   let p = null
   let metodo = 'exacto'
 
@@ -253,10 +320,6 @@ export function wilcoxonPareado(pares) {
     p = Math.min(1, extremos / totalComb)
   } else {
     metodo = 'normal'
-    const mu = sumaTotal / 2
-    const correccionEmpates = gruposEmpate.reduce((acc, t) => acc + (t ** 3 - t), 0) / 48
-    const varianza = (m * (m + 1) * (2 * m + 1)) / 24 - correccionEmpates
-    const sigma = Math.sqrt(Math.max(1e-9, varianza))
     const z = (Math.abs(w - mu) - 0.5) / sigma
     p = pValorNormalDosColas(z)
   }
@@ -268,6 +331,9 @@ export function wilcoxonPareado(pares) {
     wMas: Number(wMas.toFixed(2)),
     wMenos: Number(wMenos.toFixed(2)),
     p,
+    rBiserial,
+    rRosenthal,
+    magnitudEfecto: clasificarEfectoR(rBiserial),
     significativo: p !== null && p < 0.05,
     metodo
   }
