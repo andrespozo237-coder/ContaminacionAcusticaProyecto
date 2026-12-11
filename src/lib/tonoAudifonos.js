@@ -22,8 +22,8 @@ export async function reproducirTonoLateral(lado, duracionSeg = 0.65) {
 
   // Envolvente suave para evitar chasquidos al iniciar o cortar el tono
   gain.gain.setValueAtTime(0.0001, ahora)
-  gain.gain.exponentialRampToValueAtTime(0.22, ahora + 0.04)
-  gain.gain.setValueAtTime(0.22, ahora + Math.max(0.08, duracionSeg - 0.08))
+  gain.gain.exponentialRampToValueAtTime(0.12, ahora + 0.04)
+  gain.gain.setValueAtTime(0.12, ahora + Math.max(0.08, duracionSeg - 0.08))
   gain.gain.exponentialRampToValueAtTime(0.0001, ahora + duracionSeg)
 
   osc.connect(gain)

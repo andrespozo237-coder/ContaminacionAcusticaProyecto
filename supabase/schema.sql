@@ -453,6 +453,15 @@ create policy "respuestas_insert" on respuestas
 -- Vista consolidada de sesiones completadas (respeta RLS por usuario o admin)
 
 create or replace view resultados with (security_invoker = true) as
+with agg as (
+  select
+    escenario_id,
+    count(*) filter (where es_correcta) as aciertos,
+    round(avg(tiempo_ms)) as respuesta_media_ms,
+    count(*) filter (where tiempo_ms < 1000) as respuestas_rapidas
+  from respuestas
+  group by escenario_id
+)
 select
   s.id                as sesion_id,
   p.nombre,
@@ -463,18 +472,22 @@ select
   case when r.posicion = 1 then 'ruido_primero' else 'calma_primero' end as orden,
   r.texto_id          as texto_ruido,
   c.texto_id          as texto_calma,
-  (select count(*) filter (where x.es_correcta) from respuestas x where x.escenario_id = r.id) as aciertos_ruido,
-  (select count(*) filter (where x.es_correcta) from respuestas x where x.escenario_id = c.id) as aciertos_calma,
+  coalesce(agg_r.aciertos, 0) as aciertos_ruido,
+  coalesce(agg_c.aciertos, 0) as aciertos_calma,
   r.tiempo_lectura_ms as lectura_ruido_ms,
   c.tiempo_lectura_ms as lectura_calma_ms,
-  (select round(avg(x.tiempo_ms)) from respuestas x where x.escenario_id = r.id) as respuesta_media_ruido_ms,
-  (select round(avg(x.tiempo_ms)) from respuestas x where x.escenario_id = c.id) as respuesta_media_calma_ms,
+  agg_r.respuesta_media_ms as respuesta_media_ruido_ms,
+  agg_c.respuesta_media_ms as respuesta_media_calma_ms,
   r.cambios_pestana   as cambios_pestana_ruido,
-  c.cambios_pestana   as cambios_pestana_calma
+  c.cambios_pestana   as cambios_pestana_calma,
+  coalesce(agg_r.respuestas_rapidas, 0) as respuestas_rapidas_ruido,
+  coalesce(agg_c.respuestas_rapidas, 0) as respuestas_rapidas_calma
 from sesiones s
 join perfiles   p on p.id = s.usuario_id
 join escenarios r on r.sesion_id = s.id and r.tipo = 'ruido'
 join escenarios c on c.sesion_id = s.id and c.tipo = 'calma'
+left join agg agg_r on agg_r.escenario_id = r.id
+left join agg agg_c on agg_c.escenario_id = c.id
 where s.completada;
 
 revoke all on resultados from anon, authenticated;

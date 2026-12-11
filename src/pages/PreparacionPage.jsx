@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { reproducirTonoLateral } from '../lib/tonoAudifonos'
+import { CalibradorZhao, precargarCalibracionZhao } from '../lib/calibracionZhao'
 import { IconoAltavoz, IconoAudifonoBoton, IconoAudifonoDiadema } from '../components/IconosAudifonos'
 import { TIPOS_AUDIFONO_VALIDOS } from '../lib/validacionPerfil'
 
@@ -27,6 +28,8 @@ export default function PreparacionPage() {
 
   const [consentimiento, setConsentimiento] = useState(false)
   const [volumenOk, setVolumenOk] = useState(false)
+  const [calibrandoAudio, setCalibrandoAudio] = useState(false)
+  const [proboCalibracion, setProboCalibracion] = useState(false)
   const [tipoAudifono, setTipoAudifono] = useState('diadema')
 
   // Verificación de audífonos por oído (ACT-17)
@@ -47,6 +50,7 @@ export default function PreparacionPage() {
 
   const videoRef = useRef(null)
   const streamRef = useRef(null)
+  const calibradorRef = useRef(null)
 
   useEffect(() => {
     if (perfil?.rol === 'admin') {
@@ -76,7 +80,8 @@ export default function PreparacionPage() {
     }
     revisarSesiones()
 
-    // Precarga progresiva en segundo plano de MediaPipe, modelo ML y pistas MP3 mientras el alumno prepara la prueba
+    // Precarga inmediata del WAV de calibración (Zhao et al.) y en segundo plano MediaPipe + MP3
+    precargarCalibracionZhao().catch(() => {})
     const timerPrefetch = window.setTimeout(() => {
       import('../lib/audioEngine')
         .then(({ precargarAudio }) => {
@@ -94,9 +99,47 @@ export default function PreparacionPage() {
     return () => {
       activo = false
       window.clearTimeout(timerPrefetch)
+      detenerCalibracion()
       detenerPreview()
     }
   }, [user.id, perfil?.rol, navigate])
+
+  function detenerCalibracion() {
+    if (calibradorRef.current) {
+      calibradorRef.current.detener()
+      calibradorRef.current = null
+    }
+    setCalibrandoAudio(false)
+  }
+
+  async function alternarRuidoCalibracion() {
+    setError('')
+    if (calibrandoAudio) {
+      detenerCalibracion()
+      return
+    }
+    try {
+      const cal = new CalibradorZhao()
+      calibradorRef.current = cal
+      setCalibrandoAudio(true)
+      setVolumenOk(false)
+      await cal.iniciar()
+      setProboCalibracion(true)
+    } catch (err) {
+      detenerCalibracion()
+      setError(err?.message || 'No se pudo reproducir el ruido de calibración en el navegador.')
+    }
+  }
+
+  function confirmarCalibracion() {
+    setError('')
+    if (!proboCalibracion) {
+      setError('Primero reproduce el ruido suave para ajustar el volumen hasta tu umbral mínimo audible.')
+      return
+    }
+    detenerCalibracion()
+    setVolumenOk(true)
+  }
 
   function detenerPreview() {
     if (streamRef.current) {
@@ -110,6 +153,7 @@ export default function PreparacionPage() {
 
   async function probarTonoLateral() {
     if (reproduciendoTono) return
+    detenerCalibracion()
     setError('')
     setMensajeAudio('')
 
@@ -198,8 +242,8 @@ export default function PreparacionPage() {
 
   async function iniciarPrueba() {
     setError('')
-    if (!consentimiento || !volumenOk) {
-      setError('Debes aceptar el consentimiento informado y confirmar tus audífonos al 50 % de volumen.')
+    if (!consentimiento) {
+      setError('Debes aceptar el consentimiento informado antes de iniciar la evaluación.')
       return
     }
     if (!TIPOS_AUDIFONO_VALIDOS.has(tipoAudifono)) {
@@ -208,6 +252,10 @@ export default function PreparacionPage() {
     }
     if (!audifonosListos && !sesionAbierta) {
       setError('Completa la verificación de audífonos en ambos oídos (2/2) antes de comenzar.')
+      return
+    }
+    if (!volumenOk) {
+      setError('Completa la calibración de volumen por umbral (reproduce el ruido suave y pulsa Confirmar umbral).')
       return
     }
     if (estadoCamara !== 'lista' && !permitirRespaldoSinCamara) {
@@ -222,6 +270,7 @@ export default function PreparacionPage() {
     }
 
     setIniciando(true)
+    detenerCalibracion()
     detenerPreview()
 
     try {
@@ -289,19 +338,7 @@ export default function PreparacionPage() {
             />
             <span>
               <strong>Consentimiento informado y privacidad</strong>
-              Acepto participar en el estudio académico. La cámara web se procesa únicamente de forma local en mi navegador para medir atención visual y nunca se graba ni sube video.
-            </span>
-          </label>
-
-          <label className="check-card">
-            <input
-              type="checkbox"
-              checked={volumenOk}
-              onChange={(e) => setVolumenOk(e.target.checked)}
-            />
-            <span>
-              <strong>Audífonos estéreo al 50 % de volumen</strong>
-              Llevo puestos mis audífonos estéreo y ajusté el volumen del computador al 50 %. No se utiliza micrófono.
+              Acepto participar en el estudio académico. La cámara web se procesa únicamente de forma local en mi navegador para medir atención visual y nunca se graba ni sube video. No se utiliza micrófono.
             </span>
           </label>
 
@@ -368,6 +405,46 @@ export default function PreparacionPage() {
               </div>
               <p className={`ear-hint ${mensajeAudio ? `is-${estadoMensajeAudio}` : ''}`}>
                 {mensajeAudio || 'Selecciona en qué oído escuchaste el sonido.'}
+              </p>
+            </div>
+          </div>
+
+          <div>
+            <span className="kicker">Calibración de volumen por umbral (Zhao et al., 2022)</span>
+            <div className="ear-box">
+              <div className="ear-box-head">
+                <span>Ajusta el volumen al umbral mínimo audible:</span>
+                <span className={`badge ${volumenOk ? 'badge-ok' : ''}`}>
+                  {volumenOk ? 'Calibrado ✓' : 'Pendiente'}
+                </span>
+              </div>
+              <p className="ear-desc">
+                En silencio, coloca el volumen al <strong>50 %</strong> y pulsa reproducir. <strong>Bájalo</strong> hasta dejar de oír el ruido suave, luego <strong>súbelo 1 paso</strong> hasta escucharlo apenas y no vuelvas a moverlo.
+              </p>
+              <div className="actions">
+                <button
+                  type="button"
+                  className={`btn btn-audio btn-sm ${calibrandoAudio ? 'is-playing' : ''}`}
+                  onClick={alternarRuidoCalibracion}
+                >
+                  <IconoAltavoz size={15} />
+                  <span>{calibrandoAudio ? 'Detener ruido' : 'Reproducir ruido suave'}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${volumenOk ? 'btn-ear-ok' : 'btn-outline'}`}
+                  onClick={confirmarCalibracion}
+                  disabled={!proboCalibracion}
+                >
+                  {volumenOk ? 'Umbral confirmado ✓' : 'Confirmar umbral'}
+                </button>
+              </div>
+              <p className={`ear-hint ${volumenOk ? 'is-ok' : ''}`}>
+                {volumenOk
+                  ? 'Volumen fijado sobre tu umbral mínimo. No lo modifiques durante los escenarios.'
+                  : calibrandoAudio
+                    ? 'Sonando ruido blanco filtrado (80–8000 Hz) en bucle. Bájalo hasta apenas oírlo y confirma.'
+                    : 'Reproduce el ruido suave en un entorno silencioso para calibrar tus audífonos.'}
               </p>
             </div>
           </div>

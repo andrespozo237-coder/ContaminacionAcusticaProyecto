@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { calcularResumenEstadistico } from '../lib/estadistica'
+import { auditarResultados } from '../lib/limpiezaDatos'
 import { descargarExcelResultados } from '../lib/exportarExcel'
 import {
   normalizarTextoBusqueda,
@@ -13,6 +14,7 @@ const TAM_PAGINA = 8
 const FILTROS_ORDEN_VALIDOS = new Set(['todos', 'ruido_primero', 'calma_primero'])
 const FILTROS_AUDIFONO_VALIDOS = new Set(['todos', 'diadema', 'boton'])
 const FILTROS_CAMARA_VALIDOS = new Set(['todas', 'activa', 'sin_camara'])
+const FILTROS_CALIDAD_VALIDOS = new Set(['todas', 'validas', 'excluidas'])
 const FILTROS_ROL_VALIDOS = new Set(['todos', 'estudiante', 'admin'])
 const FILTROS_ESTADO_VALIDOS = new Set(['todos', 'Completada', 'En curso', 'Pendiente'])
 
@@ -375,6 +377,7 @@ export default function AdminPage() {
   const [sesionesRaw, setSesionesRaw] = useState([])
   const [textosMap, setTextosMap] = useState({})
   const [exportandoExcel, setExportandoExcel] = useState(false)
+  const [aplicarLimpieza, setAplicarLimpieza] = useState(true)
 
   // Filtros de Registro de sesiones
   const [busquedaSesion, setBusquedaSesion] = useState('')
@@ -382,6 +385,7 @@ export default function AdminPage() {
   const [filtroOrden, setFiltroOrden] = useState('todos')
   const [filtroAudifono, setFiltroAudifono] = useState('todos')
   const [filtroCamara, setFiltroCamara] = useState('todas')
+  const [filtroCalidad, setFiltroCalidad] = useState('todas')
   const [paginaSesiones, setPaginaSesiones] = useState(1)
 
   // Filtros de Gestión de usuarios
@@ -444,7 +448,17 @@ export default function AdminPage() {
     }
   }, [cargarDatosAdmin])
 
-  const resumen = useMemo(() => calcularResumenEstadistico(resultados), [resultados])
+  const auditoria = useMemo(
+    () => auditarResultados(resultados, sesionesRaw),
+    [resultados, sesionesRaw]
+  )
+
+  const resultadosAnalisis = useMemo(
+    () => (aplicarLimpieza ? auditoria.validos : auditoria.evaluados),
+    [aplicarLimpieza, auditoria]
+  )
+
+  const resumen = useMemo(() => calcularResumenEstadistico(resultadosAnalisis), [resultadosAnalisis])
 
   const codigosParticipanteMap = useMemo(() => {
     const participantes = perfiles
@@ -495,7 +509,7 @@ export default function AdminPage() {
   const sesionesFiltradas = useMemo(() => {
     if (!validacionBusquedaSesion.valido) return []
     const q = validacionBusquedaSesion.normalizado
-    return resultados.filter((s) => {
+    return auditoria.evaluados.filter((s) => {
       if (
         q &&
         !normalizarTextoBusqueda(s.nombre).includes(q) &&
@@ -508,13 +522,23 @@ export default function AdminPage() {
       if (filtroAudifono !== 'todos' && s.tipo_audifono !== filtroAudifono) return false
       if (filtroCamara === 'activa' && !(s.camara_activa_calma || s.camara_activa_ruido)) return false
       if (filtroCamara === 'sin_camara' && (s.camara_activa_calma || s.camara_activa_ruido)) return false
+      if (filtroCalidad === 'validas' && !s.limpieza?.valida) return false
+      if (filtroCalidad === 'excluidas' && s.limpieza?.valida) return false
       return true
     })
-  }, [resultados, validacionBusquedaSesion, filtroCarrera, filtroOrden, filtroAudifono, filtroCamara])
+  }, [
+    auditoria.evaluados,
+    validacionBusquedaSesion,
+    filtroCarrera,
+    filtroOrden,
+    filtroAudifono,
+    filtroCamara,
+    filtroCalidad
+  ])
 
   useEffect(() => {
     setPaginaSesiones(1)
-  }, [busquedaSesion, filtroCarrera, filtroOrden, filtroAudifono, filtroCamara])
+  }, [busquedaSesion, filtroCarrera, filtroOrden, filtroAudifono, filtroCamara, filtroCalidad])
 
   const usuariosEnriquecidos = useMemo(() => {
     const sesionesPorUsuario = {}
@@ -593,7 +617,7 @@ export default function AdminPage() {
       const respuestasData = respQ.data || []
 
       const sesionesMap = Object.fromEntries(sesionesRaw.map((s) => [s.id, s]))
-      const resultadosAnon = resultados.map((r) => {
+      const resultadosAnon = auditoria.evaluados.map((r) => {
         const uid = sesionUsuarioMap[r.sesion_id]
         return {
           ...r,
@@ -629,7 +653,9 @@ export default function AdminPage() {
         escenarios: escenariosEnriq,
         respuestas: respuestasEnriq,
         codigosMap: codigosParticipanteMap,
-        textosMap
+        textosMap,
+        auditoria,
+        aplicarLimpieza
       })
     } catch (err) {
       setError(err.message || 'No se pudo generar el archivo Excel.')
@@ -760,12 +786,60 @@ export default function AdminPage() {
               </button>
             </div>
 
+            {/* PANEL DE PROTOCOLO DE LIMPIEZA DE DATOS */}
+            <div className="cleaning-banner" role="region" aria-label="Protocolo de limpieza de datos">
+              <div className="cleaning-banner-main">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <span className="kicker" style={{ marginBottom: 0 }}>
+                    Limpieza de datos atípicos (sin borrar BD)
+                  </span>
+                  <span className={`badge ${aplicarLimpieza ? 'badge-ok' : 'badge-warn'}`}>
+                    {auditoria.conteo.validas} válidas / {auditoria.conteo.completadas} completadas
+                  </span>
+                </div>
+                <div className="cleaning-pills">
+                  <span className="cleaning-pill">
+                    Incompletas: <strong>{auditoria.conteo.incompletas}</strong>
+                  </span>
+                  <span className="cleaning-pill">
+                    Lectura &lt; 15 s: <strong>{auditoria.conteo.lecturaRapida}</strong>
+                  </span>
+                  <span className="cleaning-pill">
+                    &ge; 2 resp. &lt; 1 s: <strong>{auditoria.conteo.respuestasImpulsivas}</strong>
+                  </span>
+                  <span className="cleaning-pill">
+                    Pesta&ntilde;as &gt; 2: <strong>{auditoria.conteo.cambiosPestana}</strong>
+                  </span>
+                </div>
+              </div>
+              <div className="cleaning-toggle" role="group" aria-label="Modo de muestra estadística">
+                <button
+                  type="button"
+                  className={`page-num-btn ${aplicarLimpieza ? 'active' : ''}`}
+                  onClick={() => setAplicarLimpieza(true)}
+                >
+                  Con limpieza ({auditoria.conteo.validas})
+                </button>
+                <button
+                  type="button"
+                  className={`page-num-btn ${!aplicarLimpieza ? 'active' : ''}`}
+                  onClick={() => setAplicarLimpieza(false)}
+                >
+                  Datos brutos ({auditoria.conteo.completadas})
+                </button>
+              </div>
+            </div>
+
             {/* 5 INDICADORES KPI */}
             <div className="kpi-strip-5">
               <div className="kpi-cell">
                 <span className="kicker" style={{ marginBottom: 2 }}>Participantes</span>
                 <div className="kpi-val">{resumen.n}</div>
-                <div className="kpi-sub">{resumen.camarasActivas}/{resumen.n} cámara activa</div>
+                <div className="kpi-sub">
+                  {aplicarLimpieza
+                    ? `${auditoria.conteo.excluidas} excl. calidad · ${resumen.camarasActivas}/${resumen.n} cám.`
+                    : `datos brutos · ${resumen.camarasActivas}/${resumen.n} cámara activa`}
+                </div>
               </div>
 
               <div className="kpi-cell">
@@ -891,7 +965,9 @@ export default function AdminPage() {
                 <span className="kicker">Panel de administrador · Registro de participantes</span>
                 <h1 style={{ marginBottom: 0 }}>Registro de sesiones</h1>
               </div>
-              <span className="badge">{resultados.length} sesiones registradas</span>
+              <span className="badge">
+                {auditoria.conteo.validas} válidas · {resultados.length} completadas
+              </span>
             </div>
 
             <div className="filter-bar">
@@ -970,6 +1046,17 @@ export default function AdminPage() {
                 <option value="activa">Cámara: Activa</option>
                 <option value="sin_camara">Cámara: Sin cámara</option>
               </select>
+              <select
+                value={filtroCalidad}
+                onChange={(e) => {
+                  const val = e.target.value
+                  if (FILTROS_CALIDAD_VALIDOS.has(val)) setFiltroCalidad(val)
+                }}
+              >
+                <option value="todas">Calidad: Todas</option>
+                <option value="validas">Calidad: Válidas</option>
+                <option value="excluidas">Calidad: Excluidas</option>
+              </select>
             </div>
 
             <div className="data-table-wrap">
@@ -983,18 +1070,20 @@ export default function AdminPage() {
                     <th>Tiempos (C → R)</th>
                     <th>Atención (C / R)</th>
                     <th>Picos · Distr. (Pico)</th>
+                    <th>Calidad</th>
                   </tr>
                 </thead>
                 <tbody>
                   {sesionesPaginadas.length === 0 ? (
                     <tr>
-                      <td colSpan={7} style={{ textAlign: 'center', color: 'var(--muted)', padding: 28 }}>
+                      <td colSpan={8} style={{ textAlign: 'center', color: 'var(--muted)', padding: 28 }}>
                         No se encontraron sesiones con los filtros seleccionados.
                       </td>
                     </tr>
                   ) : (
                     sesionesPaginadas.map((s) => {
                       const cod = codigosParticipanteMap[sesionUsuarioMap[s.sesion_id]]
+                      const cal = s.limpieza
                       return (
                       <tr key={s.sesion_id}>
                         <td>
@@ -1026,6 +1115,16 @@ export default function AdminPage() {
                         </td>
                         <td className="mono-cell">
                           {s.picos_ruido ?? 0} picos · {s.distracciones_ruido ?? 0} distr. ({s.distracciones_en_pico_ruido ?? 0} pico)
+                        </td>
+                        <td>
+                          <span className={`badge ${cal?.valida ? 'badge-ok' : 'badge-warn'}`}>
+                            {cal?.valida ? 'Válida' : 'Excluida'}
+                          </span>
+                          {(!cal?.valida || cal?.tieneAdvertenciaItem) && (
+                            <div style={{ fontSize: '0.76rem', color: 'var(--muted)', marginTop: 4, lineHeight: 1.3 }}>
+                              {cal.resumenMotivo}
+                            </div>
+                          )}
                         </td>
                       </tr>
                       )

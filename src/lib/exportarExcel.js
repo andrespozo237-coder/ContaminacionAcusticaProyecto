@@ -1,3 +1,14 @@
+import {
+  MAX_CAMBIOS_PESTANA_ESCENARIO,
+  MAX_RESPUESTAS_RAPIDAS_SESION,
+  UMBRAL_LECTURA_MIN_MS,
+  UMBRAL_RESPUESTA_MIN_MS,
+  auditarResultados,
+  esRespuestaImpulsiva,
+  evaluarCalidadEscenario,
+  evaluarCalidadSesion
+} from './limpiezaDatos.js'
+
 const REGEX_FORMULA_EXCEL = /^[=+\-@\t\r]/
 
 /**
@@ -75,11 +86,24 @@ export async function construirLibroExcel({
   escenarios = [],
   respuestas = [],
   codigosMap = {},
-  textosMap = {}
+  textosMap = {},
+  auditoria = null,
+  aplicarLimpieza = true
 }) {
   const XLSX = await import('xlsx')
   const wb = XLSX.utils.book_new()
   const codigosFallback = construirCodigosFallback(resultados, escenarios, respuestas)
+  const auditoriaFinal = auditoria || auditarResultados(resultados, [])
+  const calidadPorSesion = Object.fromEntries(
+    auditoriaFinal.evaluados.map((item) => [item.sesion_id, item.limpieza])
+  )
+  const respuestasPorEscenario = {}
+  for (const resp of respuestas) {
+    if (!respuestasPorEscenario[resp.escenario_id]) {
+      respuestasPorEscenario[resp.escenario_id] = []
+    }
+    respuestasPorEscenario[resp.escenario_id].push(resp)
+  }
 
   const obtenerCodigo = (item) =>
     item?.codigo_participante ||
@@ -214,6 +238,38 @@ export async function construirLibroExcel({
       Diferencia_o_Estadistico: r.picos.pctEnPico !== null ? `${fmtNum(r.picos.pctEnPico, 1)} %` : 'N/D',
       Valor_p: '',
       Conclusion_Alfa_0_05: `${r.picos.totalPicosRuido} picos acústicos registrados en ruido`
+    },
+    {
+      Indicador_o_Prueba: 'Limpieza de datos — Modo aplicado en este resumen',
+      Calma: aplicarLimpieza ? 'Muestra limpia (protocolo)' : 'Datos brutos (sin filtrar)',
+      Ruido_Urbano: `${auditoriaFinal.conteo.validas} válidas / ${auditoriaFinal.conteo.completadas} completadas`,
+      Diferencia_o_Estadistico: `${auditoriaFinal.conteo.excluidas} excluidas por calidad`,
+      Valor_p: '',
+      Conclusion_Alfa_0_05: `${auditoriaFinal.conteo.incompletas} sesiones incompletas omitidas en vista SQL`
+    },
+    {
+      Indicador_o_Prueba: `Criterio: lectura irreal (< ${UMBRAL_LECTURA_MIN_MS / 1000} s)`,
+      Calma: '',
+      Ruido_Urbano: '',
+      Diferencia_o_Estadistico: `${auditoriaFinal.conteo.lecturaRapida} sesiones`,
+      Valor_p: '',
+      Conclusion_Alfa_0_05: 'Excluye sesiones con tiempo_lectura_ms < 15 000 ms'
+    },
+    {
+      Indicador_o_Prueba: `Criterio: respuestas al azar (>= ${MAX_RESPUESTAS_RAPIDAS_SESION + 1} ítems < ${UMBRAL_RESPUESTA_MIN_MS / 1000} s)`,
+      Calma: '',
+      Ruido_Urbano: '',
+      Diferencia_o_Estadistico: `${auditoriaFinal.conteo.respuestasImpulsivas} sesiones`,
+      Valor_p: '',
+      Conclusion_Alfa_0_05: 'Marca ítems < 1000 ms; excluye si supera el máximo permitido'
+    },
+    {
+      Indicador_o_Prueba: `Criterio: exceso de cambios de pestaña (> ${MAX_CAMBIOS_PESTANA_ESCENARIO})`,
+      Calma: '',
+      Ruido_Urbano: '',
+      Diferencia_o_Estadistico: `${auditoriaFinal.conteo.cambiosPestana} sesiones`,
+      Valor_p: '',
+      Conclusion_Alfa_0_05: 'Basado en Mok et al. (2024): > 2 eventos blur por escenario'
     }
   ]
   const hoja1Limpia = sanitizarFilasExcel(hoja1Datos)
@@ -224,35 +280,42 @@ export async function construirLibroExcel({
   // ==================== HOJA 2: SESIONES PARTICIPANTES ====================
   const hoja2Datos =
     resultados.length > 0
-      ? resultados.map((s) => ({
-          Sesion_ID: s.sesion_id,
-          Codigo_Participante: obtenerCodigo(s),
-          Fecha: s.creada_en ? new Date(s.creada_en).toLocaleString('es-EC') : '',
-          Carrera: s.carrera || '',
-          Semestre: s.semestre ?? '',
-          Audifono: s.tipo_audifono === 'diadema' ? 'Diadema' : 'Botón',
-          Orden_Asignado: s.orden || '',
-          Texto_Calma: textosMap[s.texto_calma] || `Texto ${s.texto_calma}`,
-          Texto_Ruido: textosMap[s.texto_ruido] || `Texto ${s.texto_ruido}`,
-          Aciertos_Calma: s.aciertos_calma ?? '',
-          Aciertos_Ruido: s.aciertos_ruido ?? '',
-          Diferencia_Nota:
-            s.aciertos_calma !== null && s.aciertos_ruido !== null ? s.aciertos_ruido - s.aciertos_calma : '',
-          Atencion_Calma_Pct: fmtNum(s.porcentaje_atencion_calma, 2),
-          Atencion_Ruido_Pct: fmtNum(s.porcentaje_atencion_ruido, 2),
-          Lectura_Calma_s: s.lectura_calma_ms !== null ? fmtNum(s.lectura_calma_ms / 1000, 1) : '',
-          Lectura_Ruido_s: s.lectura_ruido_ms !== null ? fmtNum(s.lectura_ruido_ms / 1000, 1) : '',
-          Resp_Media_Calma_s:
-            s.respuesta_media_calma_ms !== null ? fmtNum(s.respuesta_media_calma_ms / 1000, 2) : '',
-          Resp_Media_Ruido_s:
-            s.respuesta_media_ruido_ms !== null ? fmtNum(s.respuesta_media_ruido_ms / 1000, 2) : '',
-          Picos_FFT_Ruido: s.picos_ruido ?? 0,
-          Distracciones_Calma: s.distracciones_calma ?? 0,
-          Distracciones_Ruido: s.distracciones_ruido ?? 0,
-          Distracciones_En_Pico_Ruido: s.distracciones_en_pico_ruido ?? 0,
-          Cambios_Pestana_Calma: s.cambios_pestana_calma ?? 0,
-          Cambios_Pestana_Ruido: s.cambios_pestana_ruido ?? 0
-        }))
+      ? resultados.map((s) => {
+          const cal = s.limpieza || calidadPorSesion[s.sesion_id] || evaluarCalidadSesion(s)
+          return {
+            Sesion_ID: s.sesion_id,
+            Codigo_Participante: obtenerCodigo(s),
+            Estado_Calidad: cal.valida ? 'Válida' : 'Excluida',
+            Motivo_Exclusion: cal.resumenMotivo,
+            Fecha: s.creada_en ? new Date(s.creada_en).toLocaleString('es-EC') : '',
+            Carrera: s.carrera || '',
+            Semestre: s.semestre ?? '',
+            Audifono: s.tipo_audifono === 'diadema' ? 'Diadema' : 'Botón',
+            Orden_Asignado: s.orden || '',
+            Texto_Calma: textosMap[s.texto_calma] || `Texto ${s.texto_calma}`,
+            Texto_Ruido: textosMap[s.texto_ruido] || `Texto ${s.texto_ruido}`,
+            Aciertos_Calma: s.aciertos_calma ?? '',
+            Aciertos_Ruido: s.aciertos_ruido ?? '',
+            Diferencia_Nota:
+              s.aciertos_calma !== null && s.aciertos_ruido !== null ? s.aciertos_ruido - s.aciertos_calma : '',
+            Atencion_Calma_Pct: fmtNum(s.porcentaje_atencion_calma, 2),
+            Atencion_Ruido_Pct: fmtNum(s.porcentaje_atencion_ruido, 2),
+            Lectura_Calma_s: s.lectura_calma_ms !== null ? fmtNum(s.lectura_calma_ms / 1000, 1) : '',
+            Lectura_Ruido_s: s.lectura_ruido_ms !== null ? fmtNum(s.lectura_ruido_ms / 1000, 1) : '',
+            Resp_Media_Calma_s:
+              s.respuesta_media_calma_ms !== null ? fmtNum(s.respuesta_media_calma_ms / 1000, 2) : '',
+            Resp_Media_Ruido_s:
+              s.respuesta_media_ruido_ms !== null ? fmtNum(s.respuesta_media_ruido_ms / 1000, 2) : '',
+            Respuestas_lt1s_Calma: cal.rapidasCalma,
+            Respuestas_lt1s_Ruido: cal.rapidasRuido,
+            Picos_FFT_Ruido: s.picos_ruido ?? 0,
+            Distracciones_Calma: s.distracciones_calma ?? 0,
+            Distracciones_Ruido: s.distracciones_ruido ?? 0,
+            Distracciones_En_Pico_Ruido: s.distracciones_en_pico_ruido ?? 0,
+            Cambios_Pestana_Calma: s.cambios_pestana_calma ?? 0,
+            Cambios_Pestana_Ruido: s.cambios_pestana_ruido ?? 0
+          }
+        })
       : [{ Info: 'No hay sesiones completadas registradas todavía.' }]
   const hoja2Limpia = sanitizarFilasExcel(hoja2Datos)
   const ws2 = XLSX.utils.json_to_sheet(hoja2Limpia)
@@ -262,23 +325,41 @@ export async function construirLibroExcel({
   // ==================== HOJA 3: ESCENARIOS DETALLE ====================
   const hoja3Datos =
     escenarios.length > 0
-      ? escenarios.map((e) => ({
-          Escenario_ID: e.id,
-          Sesion_ID: e.sesion_id,
-          Codigo_Participante: obtenerCodigo(e),
-          Etapa_Sesion: e.etapa_sesion || '',
-          Posicion: e.posicion,
-          Condicion_Sonora: e.tipo === 'ruido' ? 'Ruido Urbano' : 'Calma',
-          Texto: textosMap[e.texto_id] || `Texto ${e.texto_id}`,
-          Tiempo_Lectura_ms: e.tiempo_lectura_ms ?? '',
-          Tiempo_Lectura_s: e.tiempo_lectura_ms !== null ? fmtNum(e.tiempo_lectura_ms / 1000, 1) : '',
-          Camara_Activa: e.camara_activa ? 'Sí' : 'No',
-          Atencion_Visual_Pct: fmtNum(e.porcentaje_atencion, 2),
-          Total_Distracciones: e.total_distracciones ?? 0,
-          Picos_FFT: e.picos_ruido ?? 0,
-          Distracciones_En_Pico: e.distracciones_en_pico ?? 0,
-          Cambios_Pestana: e.cambios_pestana ?? 0
-        }))
+      ? escenarios.map((e) => {
+          const evalEsc = evaluarCalidadEscenario(
+            e,
+            respuestasPorEscenario[e.id] || [],
+            e.etapa_sesion
+          )
+          const calSes = calidadPorSesion[e.sesion_id]
+          const estadoEscenario = evalEsc.incompleto
+            ? 'Incompleto'
+            : calSes && !calSes.valida
+              ? 'Excluido (sesión)'
+              : 'Válido'
+
+          return {
+            Escenario_ID: e.id,
+            Sesion_ID: e.sesion_id,
+            Codigo_Participante: obtenerCodigo(e),
+            Etapa_Sesion: e.etapa_sesion || '',
+            Estado_Escenario: estadoEscenario,
+            Posicion: e.posicion,
+            Condicion_Sonora: e.tipo === 'ruido' ? 'Ruido Urbano' : 'Calma',
+            Texto: textosMap[e.texto_id] || `Texto ${e.texto_id}`,
+            Tiempo_Lectura_ms: e.tiempo_lectura_ms ?? '',
+            Tiempo_Lectura_s: e.tiempo_lectura_ms !== null ? fmtNum(e.tiempo_lectura_ms / 1000, 1) : '',
+            Lectura_Atipica_lt15s: evalEsc.lecturaAtipica ? 'Sí' : 'No',
+            Respuestas_lt1s: evalEsc.respuestasRapidas,
+            Exceso_Pestanas_gt2: evalEsc.excesoPestanas ? 'Sí' : 'No',
+            Camara_Activa: e.camara_activa ? 'Sí' : 'No',
+            Atencion_Visual_Pct: fmtNum(e.porcentaje_atencion, 2),
+            Total_Distracciones: e.total_distracciones ?? 0,
+            Picos_FFT: e.picos_ruido ?? 0,
+            Distracciones_En_Pico: e.distracciones_en_pico ?? 0,
+            Cambios_Pestana: e.cambios_pestana ?? 0
+          }
+        })
       : [{ Info: 'No hay escenarios registrados todavía.' }]
   const hoja3Limpia = sanitizarFilasExcel(hoja3Datos)
   const ws3 = XLSX.utils.json_to_sheet(hoja3Limpia)
@@ -300,7 +381,8 @@ export async function construirLibroExcel({
           Es_Correcta: resp.es_correcta ? 'Correcta' : 'Incorrecta',
           Puntaje: resp.es_correcta ? 1 : 0,
           Tiempo_Respuesta_ms: resp.tiempo_ms,
-          Tiempo_Respuesta_s: fmtNum((resp.tiempo_ms || 0) / 1000, 2)
+          Tiempo_Respuesta_s: fmtNum((resp.tiempo_ms || 0) / 1000, 2),
+          Respuesta_Atipica_lt1s: esRespuestaImpulsiva(resp.tiempo_ms) ? 'Sí (< 1 s)' : 'No'
         }))
       : [{ Info: 'No hay respuestas individuales registradas todavía.' }]
   const hoja4Limpia = sanitizarFilasExcel(hoja4Datos)
