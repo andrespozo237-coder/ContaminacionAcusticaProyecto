@@ -7,9 +7,10 @@ Especificaciones exactas del paper:
 - Ruido blanco gaussiano de 1.0 s (reproducido en bucle continuo)
 - Filtro paso banda: 80 Hz - 8000 Hz
 - Rampas de entrada y salida tipo coseno elevado (raised-cosine) de 100 ms
-- Amplitud RMS normalizada exactamente a 0.000100 (-80.00 dBFS, -12.0 dB respecto a la referencia base
-  de 0.000399 de Zhao et al., 2022) para que al reproducir ruido.mp3 (-14.0 LUFS, gain = 1.0) se alcance
-  el rango urbano molesto de 72-76 dBA sin saturación digital.
+- Amplitud RMS normalizada exactamente a 0.000399 (-67.98 dBFS / 26.00 dB en Praat),
+  valor original validado por Zhao et al. (2022). La ganancia de salida de las pistas
+  experimentales se ajusta en audioEngine.js (-8.0 dB, gain = 0.3981) según la fórmula
+  de la p. 19 de Zhao et al. para obtener ~74 dB(A) en ruido y ~39 dB(A) en calma.
 - Exportado en WAV PCM sin compresión de 24 bits (estéreo diótico L = R, 44 100 Hz)
   para preservar con precisión matemática una señal de nivel ultra bajo sin cuantización MP3.
 """
@@ -23,10 +24,10 @@ DURATION_SEC = 1.0
 RAMP_SEC = 0.100
 LOWCUT_HZ = 80.0
 HIGHCUT_HZ = 8000.0
-TARGET_RMS = 0.000100
+TARGET_RMS = 0.000399
 SEED = 20220801  # Semilla fija para reproducibilidad exacta
 
-OUT_PATH = Path(__file__).resolve().parent.parent / "public" / "audio" / "calibracion_zhao_v2.wav"
+OUT_PATH = Path(__file__).resolve().parent.parent / "public" / "audio" / "calibracion_zhao_v3.wav"
 
 
 def crear_rampa_coseno_elevado(n_muestras: int, n_rampa: int) -> np.ndarray:
@@ -120,7 +121,7 @@ def main() -> None:
     print(f"Formato          : WAV PCM 24-bit · Estéreo (L=R) · {fs_leido} Hz · {canal_l.size / fs_leido:.3f} s")
     print(f"RMS verificado   : {rms_leido:.6f} (objetivo {TARGET_RMS:.6f})")
     print(f"Nivel dBFS       : {dbfs_leido:.2f} dBFS")
-    print(f"Nivel Praat      : {praat_db:.2f} dB (-12.0 dB respecto a 26.00 dB base de Zhao et al.)")
+    print(f"Nivel Praat      : {praat_db:.2f} dB (estímulo exacto de Zhao et al. = 26.00 dB)")
     print(f"Pico máximo      : {pico_max:.6f} (sin clipping)")
     print(f"Energía 80-8000Hz: {pct_en_banda:.2f} %")
 

@@ -1,12 +1,14 @@
 // Motor de audio local con Web Audio API: bucle continuo calibrado sobre umbral de Zhao et al. (2022)
 // y detección de picos por FFT + RMS dBFS sobre la pista sin atenuar (sin micrófono)
 
-// Ganancia unitaria (0.0 dB) aplicada por igual a ruido.mp3 (-14.0 LUFS) y calma.mp3 (-49.0 LUFS):
-// tras calibrar el equipo con calibracion_zhao_v2.wav (RMS = 0.000100 = -80.0 dBFS, -12 dB sobre la referencia
-// base de Zhao et al., 2022), ruido.mp3 suena sin saturación digital en el rango urbano molesto (~72-76 dBA)
-// y calma.mp3 conserva exactos los -35.0 dB por debajo (~37-41 dBA).
-export const ATENUACION_SALIDA_ZHAO_DB = 0.0
-export const GAIN_SALIDA_ZHAO = 1.0
+// Atenuación fija de salida (-8.0 dB, gain ≈ 0.3981) aplicada por igual a ruido.mp3 (-14.3 LUFS / -15.5 dBFS RMS)
+// y calma.mp3 (-49.3 LUFS), calculada con la fórmula de Zhao et al. (2022, p. 19) sobre el estímulo original
+// calibracion_zhao_v3.wav (RMS = 0.000399 = -68.0 dBFS, umbral promedio ~29.4 dBA):
+//   Objetivo sobre umbral: 74 - 29.4 = 44.6 dB
+//   Diferencia pista vs estímulo: -15.5 - (-68.0) = 52.5 dB
+//   Ganancia requerida: 44.6 - 52.5 = -7.9 dB ≈ -8.0 dB (gain ≈ 0.40) -> ruido ~74 dBA, calma ~39 dBA (Δ = 35 dB).
+export const ATENUACION_SALIDA_ZHAO_DB = -8.0
+export const GAIN_SALIDA_ZHAO = Number(Math.pow(10, ATENUACION_SALIDA_ZHAO_DB / 20).toFixed(6)) // 0.398107
 
 const audioArrayBufferCache = new Map()
 

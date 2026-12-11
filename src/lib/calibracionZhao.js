@@ -1,7 +1,7 @@
-// Reproductor en bucle del estímulo de calibración por umbral adaptado de Zhao et al. (2022)
-// Archivo WAV PCM 24-bit: ruido blanco 80-8000 Hz, 1 s, rampas raised-cosine 100 ms, RMS = 0.000100 (-80 dBFS)
+// Reproductor en bucle del estímulo de calibración por umbral exacto de Zhao et al. (2022)
+// Archivo WAV PCM 24-bit: ruido blanco 80-8000 Hz, 1 s, rampas raised-cosine 100 ms, RMS = 0.000399 (-67.98 dBFS / 26 dB Praat)
 
-const RUTA_CALIBRACION_ZHAO = '/audio/calibracion_zhao_v2.wav'
+const RUTA_CALIBRACION_ZHAO = '/audio/calibracion_zhao_v3.wav'
 let calibracionBufferPromise = null
 
 /**
@@ -51,7 +51,7 @@ export class CalibradorZhao {
     this.source.buffer = audioBuffer
     this.source.loop = true
 
-    // Ganancia unitaria exacta (1.0) para preservar RMS = 0.000100 (-80.00 dBFS)
+    // Ganancia unitaria exacta (1.0) para preservar RMS = 0.000399 (-67.98 dBFS / 26.00 dB Praat)
     this.gainNode = this.ctx.createGain()
     this.gainNode.gain.value = 1.0
 
