@@ -134,7 +134,7 @@ export default function PreparacionPage() {
   function confirmarCalibracion() {
     setError('')
     if (!proboCalibracion) {
-      setError('Primero reproduce el ruido suave para ajustar el volumen hasta tu umbral mínimo audible.')
+      setError('Primero pulsa Reproducir ruido suave y ajusta el volumen del computador.')
       return
     }
     detenerCalibracion()
@@ -255,7 +255,7 @@ export default function PreparacionPage() {
       return
     }
     if (!volumenOk) {
-      setError('Completa la calibración de volumen por umbral (reproduce el ruido suave y pulsa Confirmar umbral).')
+      setError('Completa la calibración de volumen (reproduce el ruido suave y pulsa Confirmar volumen).')
       return
     }
     if (estadoCamara !== 'lista' && !permitirRespaldoSinCamara) {
@@ -410,16 +410,16 @@ export default function PreparacionPage() {
           </div>
 
           <div>
-            <span className="kicker">Calibración de volumen por umbral (Zhao et al., 2022)</span>
+            <span className="kicker">Calibración de volumen</span>
             <div className="ear-box">
               <div className="ear-box-head">
-                <span>Ajusta el volumen al umbral mínimo audible:</span>
+                <span>Ajusta el volumen de tu computador:</span>
                 <span className={`badge ${volumenOk ? 'badge-ok' : ''}`}>
                   {volumenOk ? 'Calibrado ✓' : 'Pendiente'}
                 </span>
               </div>
               <p className="ear-desc">
-                En silencio, coloca el volumen al <strong>50 %</strong> y pulsa reproducir. <strong>Bájalo</strong> hasta dejar de oír el ruido suave, luego <strong>súbelo 1 paso</strong> hasta escucharlo apenas y no vuelvas a moverlo.
+                En un lugar silencioso, pon el volumen al <strong>50 %</strong> y pulsa reproducir. Ve <strong>bajando el volumen poco a poco</strong> hasta que dejes de oír el sonido; luego <strong>súbelo un poquito</strong> hasta volver a escucharlo muy bajito y <strong>no vuelvas a moverlo</strong>.
               </p>
               <div className="actions">
                 <button
@@ -436,15 +436,15 @@ export default function PreparacionPage() {
                   onClick={confirmarCalibracion}
                   disabled={!proboCalibracion}
                 >
-                  {volumenOk ? 'Umbral confirmado ✓' : 'Confirmar umbral'}
+                  {volumenOk ? 'Volumen confirmado ✓' : 'Confirmar volumen'}
                 </button>
               </div>
               <p className={`ear-hint ${volumenOk ? 'is-ok' : ''}`}>
                 {volumenOk
-                  ? 'Volumen fijado sobre tu umbral mínimo. No lo modifiques durante los escenarios.'
+                  ? 'Volumen calibrado. No vuelvas a cambiar el volumen durante la evaluación.'
                   : calibrandoAudio
-                    ? 'Sonando ruido blanco filtrado (80–8000 Hz) en bucle. Bájalo hasta apenas oírlo y confirma.'
-                    : 'Reproduce el ruido suave en un entorno silencioso para calibrar tus audífonos.'}
+                    ? 'Sonando... Baja el volumen hasta no oírlo, súbelo un poquito hasta volver a percibirlo y pulsa Confirmar volumen.'
+                    : 'Pulsa Reproducir ruido suave en un entorno silencioso para calibrar tus audífonos.'}
               </p>
             </div>
           </div>

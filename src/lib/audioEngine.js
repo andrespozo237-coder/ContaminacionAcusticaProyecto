@@ -2,9 +2,9 @@
 // y detección de picos por FFT + RMS dBFS sobre la pista sin atenuar (sin micrófono)
 
 // Ganancia unitaria (0.0 dB) aplicada por igual a ruido.mp3 (-14.0 LUFS) y calma.mp3 (-49.0 LUFS):
-// tras calibrar el equipo al umbral mínimo con calibracion_zhao.wav (RMS = 0.000399 ≈ -68 dBFS ≈ 22-26 dBA),
-// ruido.mp3 queda ~+50..52 dB sobre umbral (~72-76 dBA, rango urbano molesto objetivo del estudio)
-// y calma.mp3 conserva exactos los -35.0 dB por debajo (~37-41 dBA, ambiente tranquilo audible).
+// tras calibrar el equipo con calibracion_zhao_v2.wav (RMS = 0.000100 = -80.0 dBFS, -12 dB sobre la referencia
+// base de Zhao et al., 2022), ruido.mp3 suena sin saturación digital en el rango urbano molesto (~72-76 dBA)
+// y calma.mp3 conserva exactos los -35.0 dB por debajo (~37-41 dBA).
 export const ATENUACION_SALIDA_ZHAO_DB = 0.0
 export const GAIN_SALIDA_ZHAO = 1.0
 
