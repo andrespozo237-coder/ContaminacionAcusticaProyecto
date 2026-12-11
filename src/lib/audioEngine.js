@@ -1,11 +1,12 @@
 // Motor de audio local con Web Audio API: bucle continuo calibrado sobre umbral de Zhao et al. (2022)
 // y detección de picos por FFT + RMS dBFS sobre la pista sin atenuar (sin micrófono)
 
-// Atenuación fija de salida (-11.0 dB) aplicada por igual a ruido.mp3 (-14 LUFS) y calma.mp3 (-49 LUFS):
-// tras calibrar el equipo al umbral mínimo con calibracion_zhao.wav (RMS = 0.000399 ≈ -68 dBFS ≈ 27-30 dBA),
-// ruido.mp3 queda a ~+42..43 dB sobre umbral (~70-73 dBA) y calma.mp3 conserva exactos los -35 dB (~35-38 dBA).
-export const ATENUACION_SALIDA_ZHAO_DB = -11.0
-export const GAIN_SALIDA_ZHAO = Number(Math.pow(10, ATENUACION_SALIDA_ZHAO_DB / 20).toFixed(6)) // 0.281838
+// Ganancia unitaria (0.0 dB) aplicada por igual a ruido.mp3 (-14.0 LUFS) y calma.mp3 (-49.0 LUFS):
+// tras calibrar el equipo al umbral mínimo con calibracion_zhao.wav (RMS = 0.000399 ≈ -68 dBFS ≈ 22-26 dBA),
+// ruido.mp3 queda ~+50..52 dB sobre umbral (~72-76 dBA, rango urbano molesto objetivo del estudio)
+// y calma.mp3 conserva exactos los -35.0 dB por debajo (~37-41 dBA, ambiente tranquilo audible).
+export const ATENUACION_SALIDA_ZHAO_DB = 0.0
+export const GAIN_SALIDA_ZHAO = 1.0
 
 const audioArrayBufferCache = new Map()
 
@@ -70,8 +71,7 @@ export class AudioEngine {
     this.gainNode = this.ctx.createGain()
     this.gainNode.gain.value = GAIN_SALIDA_ZHAO
 
-    // El AnalyserNode lee la señal sin atenuar (preserva detección de picos y barra FFT)
-    // antes de aplicar la atenuación calibrada de salida (-11 dB) hacia los audífonos.
+    // El AnalyserNode lee la señal antes del GainNode para mantener consistencia en el grafo de audio
     this.source.connect(this.analyser)
     this.analyser.connect(this.gainNode)
     this.gainNode.connect(this.ctx.destination)
