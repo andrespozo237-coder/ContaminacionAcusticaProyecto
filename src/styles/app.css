@@ -295,19 +295,38 @@ h2 {
 }
 
 .btn-audio {
-  background: #9a5b13;
+  background: var(--primary);
   color: #ffffff;
-  border-color: #824b0d;
+  border-color: var(--primary);
 }
 
 .btn-audio:hover:not(:disabled) {
-  background: #7f490c;
-  border-color: #693b08;
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
 }
 
 .btn-audio.is-playing {
-  background: #7f490c;
-  box-shadow: 0 0 0 3px rgba(154, 91, 19, 0.22);
+  background: var(--primary-hover);
+  box-shadow: 0 0 0 3px rgba(29, 25, 22, 0.18);
+}
+
+.btn-start {
+  background: var(--ok-text);
+  color: #ffffff;
+  border-color: #16552d;
+}
+
+.btn-start:hover:not(:disabled) {
+  background: #16552d;
+  border-color: #124624;
+}
+
+.btn-start:disabled {
+  background: #dfdbd2;
+  color: #6e6860;
+  border-color: var(--border-strong);
+  opacity: 1;
+  cursor: not-allowed;
 }
 
 .btn-ear-ok {
@@ -805,14 +824,17 @@ h2 {
   font-weight: 600;
 }
 
-.ear-desc {
+.ear-steps {
   margin: 0 0 12px;
+  padding-left: 18px;
   font-size: 0.83rem;
-  line-height: 1.45;
+  line-height: 1.48;
   color: var(--muted);
+  display: grid;
+  gap: 4px;
 }
 
-.ear-desc strong {
+.ear-steps strong {
   color: var(--text);
 }
 

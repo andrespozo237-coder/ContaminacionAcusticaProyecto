@@ -239,6 +239,16 @@ export default function PreparacionPage() {
 
   const conteoOidos = (oidosVerificados.izquierdo ? 1 : 0) + (oidosVerificados.derecho ? 1 : 0)
   const audifonosListos = conteoOidos === 2
+  const camaraVerificada =
+    estadoCamara === 'lista' || (estadoCamara === 'error' && permitirRespaldoSinCamara)
+
+  const pasosPendientes = []
+  if (!consentimiento) pasosPendientes.push('consentimiento')
+  if (!audifonosListos && !sesionAbierta) pasosPendientes.push('verificación de oídos (2/2)')
+  if (!volumenOk) pasosPendientes.push('calibración de volumen')
+  if (!camaraVerificada) pasosPendientes.push('prueba de cámara')
+
+  const todoListo = TIPOS_AUDIFONO_VALIDOS.has(tipoAudifono) && pasosPendientes.length === 0
 
   async function iniciarPrueba() {
     setError('')
@@ -418,9 +428,11 @@ export default function PreparacionPage() {
                   {volumenOk ? 'Calibrado ✓' : 'Pendiente'}
                 </span>
               </div>
-              <p className="ear-desc">
-                En un lugar silencioso, pon el volumen al <strong>50 %</strong> y pulsa reproducir. Ve <strong>bajando el volumen poco a poco</strong> hasta que dejes de oír el sonido; luego <strong>súbelo un poquito</strong> hasta volver a escucharlo muy bajito y <strong>no vuelvas a moverlo</strong>.
-              </p>
+              <ul className="ear-steps">
+                <li>Ubícate en un ambiente silencioso y fija el volumen al <strong>50 %</strong>.</li>
+                <li>Pulsa <strong>Reproducir ruido suave</strong> y reduce el volumen hasta dejar de oírlo.</li>
+                <li>Súbelo lo mínimo posible hasta volver a percibirlo y no vuelvas a moverlo.</li>
+              </ul>
               <div className="actions">
                 <button
                   type="button"
@@ -441,10 +453,10 @@ export default function PreparacionPage() {
               </div>
               <p className={`ear-hint ${volumenOk ? 'is-ok' : ''}`}>
                 {volumenOk
-                  ? 'Volumen calibrado. No vuelvas a cambiar el volumen durante la evaluación.'
+                  ? 'Volumen fijado. No modifiques el nivel durante los escenarios.'
                   : calibrandoAudio
-                    ? 'Sonando... Baja el volumen hasta no oírlo, súbelo un poquito hasta volver a percibirlo y pulsa Confirmar volumen.'
-                    : 'Pulsa Reproducir ruido suave en un entorno silencioso para calibrar tus audífonos.'}
+                    ? 'Sonando ruido de calibración. Ajusta el nivel y pulsa Confirmar volumen.'
+                    : 'Reproduce el audio de calibración y confirma para desbloquear el inicio.'}
               </p>
             </div>
           </div>
@@ -480,7 +492,7 @@ export default function PreparacionPage() {
 
           <div className="camera-meta-row">
             <span>Procesamiento 100 % en memoria local. No se almacena video.</span>
-            <button type="button" className="btn btn-outline btn-sm" onClick={probarCamara}>
+            <button type="button" className="btn btn-primary btn-sm" onClick={probarCamara}>
               Probar cámara
             </button>
           </div>
@@ -501,9 +513,9 @@ export default function PreparacionPage() {
 
           <button
             type="button"
-            className="btn btn-primary btn-block"
+            className="btn btn-start btn-block"
             onClick={iniciarPrueba}
-            disabled={iniciando}
+            disabled={iniciando || !todoListo}
           >
             {iniciando
               ? 'Iniciando evaluación...'
@@ -511,6 +523,13 @@ export default function PreparacionPage() {
                 ? 'Reanudar prueba →'
                 : 'Comenzar Escenario 1 →'}
           </button>
+          <p className={`ear-hint ${todoListo ? 'is-ok' : ''}`} style={{ textAlign: 'center' }}>
+            {todoListo
+              ? sesionAbierta
+                ? 'Requisitos completos. Ya puedes reanudar la prueba.'
+                : 'Requisitos completos. Ya puedes comenzar el Escenario 1.'
+              : `Pendiente para continuar: ${pasosPendientes.join(', ')}.`}
+          </p>
         </div>
       </div>
     </div>
