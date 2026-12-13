@@ -13,6 +13,7 @@ import {
 
 const TAM_PAGINA = 8
 const FILTROS_ORDEN_VALIDOS = new Set(['todos', 'ruido_primero', 'calma_primero'])
+const FILTROS_PISTA_RUIDO_VALIDOS = new Set(['todos', 'ruido', 'ruido2'])
 const FILTROS_AUDIFONO_VALIDOS = new Set(['todos', 'diadema', 'boton'])
 const FILTROS_CAMARA_VALIDOS = new Set(['todas', 'activa', 'sin_camara'])
 const FILTROS_CALIDAD_VALIDOS = new Set(['todas', 'validas', 'excluidas'])
@@ -384,6 +385,7 @@ export default function AdminPage() {
   const [busquedaSesion, setBusquedaSesion] = useState('')
   const [filtroCarrera, setFiltroCarrera] = useState('todas')
   const [filtroOrden, setFiltroOrden] = useState('todos')
+  const [filtroPistaRuido, setFiltroPistaRuido] = useState('todos')
   const [filtroAudifono, setFiltroAudifono] = useState('todos')
   const [filtroCamara, setFiltroCamara] = useState('todas')
   const [filtroCalidad, setFiltroCalidad] = useState('todas')
@@ -520,6 +522,7 @@ export default function AdminPage() {
       }
       if (filtroCarrera !== 'todas' && s.carrera !== filtroCarrera) return false
       if (filtroOrden !== 'todos' && s.orden !== filtroOrden) return false
+      if (filtroPistaRuido !== 'todos' && (s.pista_ruido || 'ruido') !== filtroPistaRuido) return false
       if (filtroAudifono !== 'todos' && s.tipo_audifono !== filtroAudifono) return false
       if (filtroCamara === 'activa' && !(s.camara_activa_calma || s.camara_activa_ruido)) return false
       if (filtroCamara === 'sin_camara' && (s.camara_activa_calma || s.camara_activa_ruido)) return false
@@ -532,6 +535,7 @@ export default function AdminPage() {
     validacionBusquedaSesion,
     filtroCarrera,
     filtroOrden,
+    filtroPistaRuido,
     filtroAudifono,
     filtroCamara,
     filtroCalidad
@@ -539,7 +543,7 @@ export default function AdminPage() {
 
   useEffect(() => {
     setPaginaSesiones(1)
-  }, [busquedaSesion, filtroCarrera, filtroOrden, filtroAudifono, filtroCamara, filtroCalidad])
+  }, [busquedaSesion, filtroCarrera, filtroOrden, filtroPistaRuido, filtroAudifono, filtroCamara, filtroCalidad])
 
   const usuariosEnriquecidos = useMemo(() => {
     const sesionesPorUsuario = {}
@@ -1026,6 +1030,17 @@ export default function AdminPage() {
                 <option value="calma_primero">Calma primero</option>
               </select>
               <select
+                value={filtroPistaRuido}
+                onChange={(e) => {
+                  const val = e.target.value
+                  if (FILTROS_PISTA_RUIDO_VALIDOS.has(val)) setFiltroPistaRuido(val)
+                }}
+              >
+                <option value="todos">Ruido: Todos</option>
+                <option value="ruido">Tráfico</option>
+                <option value="ruido2">Gente hablando</option>
+              </select>
+              <select
                 value={filtroAudifono}
                 onChange={(e) => {
                   const val = e.target.value
@@ -1065,7 +1080,7 @@ export default function AdminPage() {
                 <thead>
                   <tr>
                     <th>Participante</th>
-                    <th>Orden</th>
+                    <th>Orden y estímulos</th>
                     <th>Audífono</th>
                     <th>Nota (C / R)</th>
                     <th>Tiempos (C → R)</th>
@@ -1100,9 +1115,16 @@ export default function AdminPage() {
                           )}
                         </td>
                         <td className="mono-cell">
-                          <div>{s.orden}</div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--muted)', marginTop: 2 }}>
-                            {obtenerEtiquetaCortaPista(s.pista_calma, 'calma')} · {obtenerEtiquetaCortaPista(s.pista_ruido, 'ruido')}
+                          <div>{s.orden === 'ruido_primero' ? 'Ruido primero' : 'Calma primero'}</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--muted)', marginTop: 3, lineHeight: 1.35 }}>
+                            <div>
+                              C: {obtenerEtiquetaCortaPista(s.pista_calma, 'calma')} ·{' '}
+                              {textosMap[s.texto_calma] ? `T${s.texto_calma} (${textosMap[s.texto_calma]})` : `Texto ${s.texto_calma}`}
+                            </div>
+                            <div>
+                              R: {obtenerEtiquetaCortaPista(s.pista_ruido, 'ruido')} ·{' '}
+                              {textosMap[s.texto_ruido] ? `T${s.texto_ruido} (${textosMap[s.texto_ruido]})` : `Texto ${s.texto_ruido}`}
+                            </div>
                           </div>
                         </td>
                         <td className="mono-cell">{s.tipo_audifono === 'diadema' ? 'Over-ear' : 'In-ear'}</td>
