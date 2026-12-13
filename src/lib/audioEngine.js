@@ -1,14 +1,23 @@
 // Motor de audio local con Web Audio API: bucle continuo calibrado sobre umbral de Zhao et al. (2022)
 // y detección de picos por FFT + RMS dBFS sobre la pista sin atenuar (sin micrófono)
 
-// Atenuación fija de salida (-8.0 dB, gain ≈ 0.3981) aplicada por igual a ruido.mp3 (-14.3 LUFS / -15.5 dBFS RMS)
-// y calma.mp3 (-49.3 LUFS), calculada con la fórmula de Zhao et al. (2022, p. 19) sobre el estímulo original
-// calibracion_zhao_v3.wav (RMS = 0.000399 = -68.0 dBFS, umbral promedio ~29.4 dBA):
-//   Objetivo sobre umbral: 74 - 29.4 = 44.6 dB
-//   Diferencia pista vs estímulo: -15.5 - (-68.0) = 52.5 dB
-//   Ganancia requerida: 44.6 - 52.5 = -7.9 dB ≈ -8.0 dB (gain ≈ 0.40) -> ruido ~74 dBA, calma ~39 dBA (Δ = 35 dB).
-export const ATENUACION_SALIDA_ZHAO_DB = -8.0
-export const GAIN_SALIDA_ZHAO = Number(Math.pow(10, ATENUACION_SALIDA_ZHAO_DB / 20).toFixed(6)) // 0.398107
+// Ganancias calibradas por condición usando la fórmula de Zhao et al. (2022, p. 19) con el umbral
+// validado en interior silencioso (Expt 1c, p. 6: ~26.0 dB(A)) sobre calibracion_zhao_v3.wav
+// (RMS = 0.000399 = -68.0 dBFS):
+//   - ruido.mp3 (-14.3 LUFS / -15.5 dBFS RMS, +52.5 dB sobre estímulo):
+//       objetivo 75.0 dB(A) -> 75.0 - 26.0 = 49.0 dB sobre umbral -> 49.0 - 52.5 = -3.5 dB (gain ≈ 0.6683)
+//       resultado estimado: ~72-75 dB(A) en interior silencioso (y < 79 dB(A) en aula, siempre < 85 dB(A)).
+//   - calma.mp3 (-49.3 LUFS / -50.5 dBFS RMS, +17.5 dB sobre estímulo):
+//       ganancia unitaria 0.0 dB (gain = 1.0) -> +17.5 dB sobre umbral (~40-43 dB(A), ambiente tranquilo
+//       claramente audible sin causar fatiga ni desconcentración). Contraste efectivo fijo: 31.5 dB.
+export const ATENUACION_RUIDO_ZHAO_DB = -3.5
+export const GAIN_RUIDO_ZHAO = Number(Math.pow(10, ATENUACION_RUIDO_ZHAO_DB / 20).toFixed(6)) // 0.668344
+export const ATENUACION_CALMA_ZHAO_DB = 0.0
+export const GAIN_CALMA_ZHAO = 1.0
+
+export function obtenerGainCalibrado(tipoEscenario) {
+  return tipoEscenario === 'ruido' ? GAIN_RUIDO_ZHAO : GAIN_CALMA_ZHAO
+}
 
 const audioArrayBufferCache = new Map()
 
@@ -71,7 +80,7 @@ export class AudioEngine {
     this.analyser.smoothingTimeConstant = 0.35
 
     this.gainNode = this.ctx.createGain()
-    this.gainNode.gain.value = GAIN_SALIDA_ZHAO
+    this.gainNode.gain.value = obtenerGainCalibrado(tipoEscenario)
 
     // El AnalyserNode lee la señal antes del GainNode para mantener consistencia en el grafo de audio
     this.source.connect(this.analyser)
