@@ -576,7 +576,7 @@ export default function EscenarioPage() {
               : `Listo para comenzar el Escenario ${posicion}`}
           </h1>
           <p className="subtitle" style={{ maxWidth: 500, margin: '0 auto 22px' }}>
-            Mantén tus audífonos puestos al 50 % de volumen y mira hacia la pantalla mientras lees y respondes las preguntas.
+            Mantén tus audífonos puestos sin modificar el volumen que calibraste y mira hacia la pantalla mientras lees y respondes las preguntas.
           </p>
           <button
             type="button"
