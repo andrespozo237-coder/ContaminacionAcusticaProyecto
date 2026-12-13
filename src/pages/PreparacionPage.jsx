@@ -80,15 +80,10 @@ export default function PreparacionPage() {
     }
     revisarSesiones()
 
-    // Precarga inmediata del WAV de calibración (Zhao et al.) y en segundo plano MediaPipe + MP3
+    // Precarga inmediata del WAV de calibración (Zhao et al.) y en segundo plano MediaPipe
+    // (el MP3 exacto del escenario asignado se precarga al entrar a /escenario/1 para no descargar pistas innecesarias)
     precargarCalibracionZhao().catch(() => {})
     const timerPrefetch = window.setTimeout(() => {
-      import('../lib/audioEngine')
-        .then(({ precargarAudio }) => {
-          precargarAudio('ruido').catch(() => {})
-          precargarAudio('calma').catch(() => {})
-        })
-        .catch(() => {})
       import('../lib/visionEngine')
         .then(({ precargarVision }) => {
           precargarVision()

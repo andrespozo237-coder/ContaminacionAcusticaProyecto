@@ -8,6 +8,7 @@ import {
   evaluarCalidadEscenario,
   evaluarCalidadSesion
 } from './limpiezaDatos.js'
+import { obtenerEtiquetaPista } from './audioEngine.js'
 
 const REGEX_FORMULA_EXCEL = /^[=+\-@\t\r]/
 
@@ -299,6 +300,8 @@ export async function construirLibroExcel({
             Semestre: s.semestre ?? '',
             Audifono: s.tipo_audifono === 'diadema' ? 'Diadema' : 'Botón',
             Orden_Asignado: s.orden || '',
+            Pista_Calma: obtenerEtiquetaPista(s.pista_calma, 'calma'),
+            Pista_Ruido: obtenerEtiquetaPista(s.pista_ruido, 'ruido'),
             Texto_Calma: textosMap[s.texto_calma] || `Texto ${s.texto_calma}`,
             Texto_Ruido: textosMap[s.texto_ruido] || `Texto ${s.texto_ruido}`,
             Aciertos_Calma: s.aciertos_calma ?? '',
@@ -353,6 +356,7 @@ export async function construirLibroExcel({
             Estado_Escenario: estadoEscenario,
             Posicion: e.posicion,
             Condicion_Sonora: e.tipo === 'ruido' ? 'Ruido Urbano' : 'Calma',
+            Pista_Audio: obtenerEtiquetaPista(e.pista_audio, e.tipo),
             Texto: textosMap[e.texto_id] || `Texto ${e.texto_id}`,
             Tiempo_Lectura_ms: e.tiempo_lectura_ms ?? '',
             Tiempo_Lectura_s: e.tiempo_lectura_ms !== null ? fmtNum(e.tiempo_lectura_ms / 1000, 1) : '',

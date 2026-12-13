@@ -53,11 +53,20 @@ export default function PausaPage() {
       const claveFin = `pausa_fin_${data.id}`
       setSegundos(calcularRestantesSeguros(claveFin, Date.now()))
 
-      // Aprovecha los 60 s de pausa para asegurar la precarga en caché del segundo escenario
-      import('../lib/audioEngine')
-        .then(({ precargarAudio }) => {
-          precargarAudio('ruido').catch(() => {})
-          precargarAudio('calma').catch(() => {})
+      // Aprovecha los 60 s de pausa para precargar únicamente la pista asignada al Escenario 2
+      supabase
+        .from('escenarios')
+        .select('tipo, pista_audio')
+        .eq('sesion_id', data.id)
+        .eq('posicion', 2)
+        .maybeSingle()
+        .then(({ data: esc2 }) => {
+          if (!esc2) return
+          import('../lib/audioEngine')
+            .then(({ precargarAudio }) => {
+              precargarAudio(esc2.pista_audio || esc2.tipo).catch(() => {})
+            })
+            .catch(() => {})
         })
         .catch(() => {})
       import('../lib/visionEngine')

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
+import { obtenerEtiquetaPista } from '../lib/audioEngine'
 
 function fmtSeg(ms) {
   if (ms === null || ms === undefined) return '—'
@@ -104,6 +105,9 @@ export default function CierrePage() {
       ? (Number(resultado.porcentaje_atencion_ruido) - Number(resultado.porcentaje_atencion_calma)).toFixed(1)
       : null
 
+  const etiquetaCalma = resultado ? obtenerEtiquetaPista(resultado.pista_calma, 'calma') : 'Calma ambiental'
+  const etiquetaRuido = resultado ? obtenerEtiquetaPista(resultado.pista_ruido, 'ruido') : 'Ruido urbano con tráfico'
+
   return (
     <div className="card">
       <div className="results-header">
@@ -113,7 +117,8 @@ export default function CierrePage() {
             <p className="subtitle" style={{ marginBottom: 0 }}>
               Sesión registrada · Audífonos:{' '}
               {resultado.tipo_audifono === 'diadema' ? 'Diadema' : 'Botón'} · Orden:{' '}
-              {resultado.orden === 'ruido_primero' ? 'Ruido primero' : 'Calma primero'}
+              {resultado.orden === 'ruido_primero' ? 'Ruido primero' : 'Calma primero'} · Estímulos:{' '}
+              <strong>{etiquetaCalma}</strong> y <strong>{etiquetaRuido}</strong>
             </p>
           ) : (
             <p className="subtitle" style={{ marginBottom: 0 }}>
@@ -137,7 +142,7 @@ export default function CierrePage() {
             <div className="scenario-summary-card">
               <div className="scenario-summary-head">
                 <span>Escenario en Calma</span>
-                <span className="badge badge-ok">Calma</span>
+                <span className="badge badge-ok">{etiquetaCalma}</span>
               </div>
 
               <div className="metrics-2x2">
@@ -187,7 +192,7 @@ export default function CierrePage() {
             <div className="scenario-summary-card">
               <div className="scenario-summary-head">
                 <span>Escenario con Ruido Urbano</span>
-                <span className="badge badge-warn">Ruido Urbano</span>
+                <span className="badge badge-warn">{etiquetaRuido}</span>
               </div>
 
               <div className="metrics-2x2">
@@ -253,7 +258,7 @@ export default function CierrePage() {
                 </thead>
                 <tbody>
                   <tr>
-                    <td className="row-label">Calma ({resultado.aciertos_calma} / 10)</td>
+                    <td className="row-label">{etiquetaCalma} ({resultado.aciertos_calma} / 10)</td>
                     {Array.from({ length: 10 }, (_, idx) => idx + 1).map((n) => {
                       const ok = matrizRespuestas.calma[n]
                       return (
@@ -264,7 +269,7 @@ export default function CierrePage() {
                     })}
                   </tr>
                   <tr>
-                    <td className="row-label">Ruido Urbano ({resultado.aciertos_ruido} / 10)</td>
+                    <td className="row-label">{etiquetaRuido} ({resultado.aciertos_ruido} / 10)</td>
                     {Array.from({ length: 10 }, (_, idx) => idx + 1).map((n) => {
                       const ok = matrizRespuestas.ruido[n]
                       return (

@@ -164,8 +164,8 @@ export default function EscenarioPage() {
         const pregs = Array.isArray(payload.preguntas) ? payload.preguntas : []
         const resps = Array.isArray(payload.respuestas) ? payload.respuestas : []
 
-        // Precarga inmediata del audio de este escenario y de MediaPipe mientras se muestra la pantalla de espera
-        precargarAudio(esc.tipo).catch(() => {})
+        // Precarga inmediata del audio asignado a este escenario y de MediaPipe mientras se muestra la pantalla de espera
+        precargarAudio(esc.pista_audio || esc.tipo).catch(() => {})
         if (sessionStorage.getItem('modo_sin_camara') !== '1') {
           precargarVision()
         }
@@ -277,7 +277,7 @@ export default function EscenarioPage() {
       // 1. Iniciar audio primero dentro del gesto de clic (crea/desbloquea AudioContext de inmediato)
       const audio = new AudioEngine()
       audioRef.current = audio
-      const promesaAudio = audio.iniciar(escenario.tipo, (info) => {
+      const promesaAudio = audio.iniciar(escenario.pista_audio || escenario.tipo, (info) => {
         if (fftBarRef.current) {
           fftBarRef.current.style.width = `${info.energiaPct}%`
         }

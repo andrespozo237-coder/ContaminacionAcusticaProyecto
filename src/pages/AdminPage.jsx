@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { calcularResumenEstadistico } from '../lib/estadistica'
 import { auditarResultados } from '../lib/limpiezaDatos'
 import { descargarExcelResultados } from '../lib/exportarExcel'
+import { obtenerEtiquetaCortaPista } from '../lib/audioEngine'
 import {
   normalizarTextoBusqueda,
   validarBusquedaSesion,
@@ -1098,7 +1099,12 @@ export default function AdminPage() {
                             </div>
                           )}
                         </td>
-                        <td className="mono-cell">{s.orden}</td>
+                        <td className="mono-cell">
+                          <div>{s.orden}</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--muted)', marginTop: 2 }}>
+                            {obtenerEtiquetaCortaPista(s.pista_calma, 'calma')} · {obtenerEtiquetaCortaPista(s.pista_ruido, 'ruido')}
+                          </div>
+                        </td>
                         <td className="mono-cell">{s.tipo_audifono === 'diadema' ? 'Over-ear' : 'In-ear'}</td>
                         <td className="mono-cell" style={{ fontWeight: 700 }}>
                           {s.aciertos_calma}/10 · {s.aciertos_ruido}/10
