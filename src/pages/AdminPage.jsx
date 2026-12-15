@@ -83,7 +83,7 @@ function GraficaComparativaSVG({ resumen }) {
   const maxAlto = 175
 
   return (
-    <svg viewBox="0 0 640 278" width="100%" style={{ maxHeight: 300 }} role="img" aria-label="Gráfica comparativa Calma vs Ruido Urbano">
+    <svg viewBox="0 0 640 278" width="100%" style={{ maxHeight: 280 }} role="img" aria-label="Gráfica comparativa Calma vs Ruido Urbano">
       {[0.25, 0.5, 0.75, 1].map((frac, idx) => {
         const y = baseY - maxAlto * frac
         return <line key={idx} x1="20" y1={y} x2="620" y2={y} stroke="#ebe8e2" strokeWidth="1.2" />
@@ -909,7 +909,9 @@ export default function AdminPage() {
                 </div>
 
                 {resumen.n > 0 ? (
-                  <GraficaComparativaSVG resumen={resumen} />
+                  <div className="analytics-chart-wrap">
+                    <GraficaComparativaSVG resumen={resumen} />
+                  </div>
                 ) : (
                   <p style={{ color: 'var(--muted)', fontSize: '0.95rem' }}>
                     Aún no hay sesiones completadas para graficar.

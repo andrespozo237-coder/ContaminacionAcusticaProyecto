@@ -1370,17 +1370,28 @@ h2 {
 
 .admin-analytics-grid {
   display: grid;
-  grid-template-columns: 1.08fr 0.92fr;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  align-items: stretch;
   border: 1px solid var(--border);
   background: var(--surface);
 }
 
 .analytics-panel {
-  padding: 26px 28px;
+  padding: 22px 26px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .analytics-panel + .analytics-panel {
   border-left: 1px solid var(--border);
+}
+
+.analytics-chart-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .panel-head-row {
@@ -1388,7 +1399,7 @@ h2 {
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  margin-bottom: 18px;
+  margin-bottom: 14px;
 }
 
 .legend-inline {
@@ -1409,8 +1420,9 @@ h2 {
 
 .stats-table {
   width: 100%;
+  margin: auto 0;
   border-collapse: collapse;
-  font-size: 0.94rem;
+  font-size: 0.89rem;
   border: 1px solid var(--border);
 }
 
@@ -1419,15 +1431,24 @@ h2 {
 }
 
 .stats-table td {
-  padding: 14px 16px;
+  padding: 11px 14px;
+  vertical-align: middle;
+  line-height: 1.38;
+}
+
+.stats-table td:first-child {
+  width: 48%;
+  color: var(--text);
 }
 
 .stats-table td:last-child {
+  width: 52%;
   text-align: right;
   font-family: var(--mono);
-  font-size: 0.86rem;
+  font-size: 0.82rem;
   color: var(--muted);
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* ================= BLOQUE EXPLICATIVO WILCOXON ================= */
