@@ -10,6 +10,10 @@
 - **Hitos de Revisión (Milestones):** [Ver los 4 Hitos de Revisión](https://github.com/andrespozo237-coder/ContaminacionAcusticaProyecto/milestones)
 - **Product & Sprint Backlog (Issues):** [Ver las 20 Actividades (ACT-01 a ACT-20)](https://github.com/andrespozo237-coder/ContaminacionAcusticaProyecto/issues)
 
+## Artículo Académico (Overleaf)
+
+- **Escrito del proyecto (plantilla Springer LNCS · solo lectura):** [Ver manuscrito en Overleaf](https://www.overleaf.com/project/6ad58e7079ca4b8f3123db1a/share#0c1892c2d375be5c95c421e63b7806ac1903930e4628a944)
+
 ## Arquitectura del Proyecto
 
 - **Diagrama de arquitectura:** [`docs/arquitectura.png`](docs/arquitectura.png) · versión vectorial [`docs/arquitectura.svg`](docs/arquitectura.svg)
